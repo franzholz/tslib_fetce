@@ -1,7 +1,7 @@
 {
   "name": "jambagecom/tslib-fetce",
   "type": "typo3-cms-extension",
-  "description": "This extension brings the TYPO3 4.x class tslib_feTCE and the processScript FEData setup with new features partly back into TYPO3 9 and later",
+  "description": "This extension brings the TYPO3 4.x class tslib_feTCE and the processScript FEData setup with new features partly back into TYPO3 14 and later",
   "keywords": [
     "TYPO3",
     "extension",
@@ -22,12 +22,15 @@
     "GPL-2.0-or-later"
   ],
   "require": {
-    "typo3/cms-core": "^13 || ^14",
+    "php": "^8.2",
+    "typo3/cms-core": "^14",
+    "typo3/cms-extbase": "^14",
+    "typo3/cms-frontend": "^14",
     "jambagecom/div2007": "^2.4.2"
   },
   "autoload": {
     "psr-4": {
-      "JambageCom\\TslibFetce\\": "Classes"
+      "JambageCom\\TslibFetce\\": "Classes/"
     }
   },
   "replace": {
@@ -35,11 +38,9 @@
   },
   "extra": {
     "typo3/cms": {
-        "extension-key": "tslib_fetce",
-        "version": "0.12.0",
-        "Package": {
-            "providesPackages": {}
-        }
+      "extension-key": "tslib_fetce",
+      "title": "Frontend TCE",
+      "version": "0.12.0"
     }
   },
   "require-dev": {
