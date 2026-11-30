@@ -1,0 +1,25 @@
+categories:
+  tslib_fetce.search:
+    label: 'Fetce Search'
+
+settings:
+  styles.content.searchresult.resultTarget:
+    label: 'Search Result Link Target'
+    category: tslib_fetce.search
+    description: 'Target window/frame for search result links.'
+    type: string
+    default: ''
+
+  styles.content.searchresult.target:
+    label: 'Search Result Target'
+    category: tslib_fetce.search
+    description: 'Default target for search results.'
+    type: string
+    default: ''
+
+  styles.content.searchform.goodMess:
+    label: 'Message, Search Form OK'
+    category: tslib_fetce.search
+    description: 'Message displayed when the search form is submitted.'
+    type: string
+    default: ''

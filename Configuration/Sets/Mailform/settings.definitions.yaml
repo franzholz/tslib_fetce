@@ -1,0 +1,25 @@
+categories:
+  tslib_fetce.mailform:
+    label: 'Fetce Mailform'
+
+settings:
+  styles.content.mailform.target:
+    label: 'Formmail Target'
+    category: tslib_fetce.mailform
+    description: 'Target window/frame for the form submission.'
+    type: string
+    default: ''
+
+  styles.content.mailform.goodMess:
+    label: 'Message, Formmail OK'
+    category: tslib_fetce.mailform
+    description: 'This is the message (if any) that is popped-up (JavaScript) when a user clicks "send" with an email-form.'
+    type: string
+    default: ''
+
+  styles.content.mailform.badMess:
+    label: 'Message, Formmail Missing'
+    category: tslib_fetce.mailform
+    description: 'This is the message that is popped-up when a user has NOT filled required fields in an email-form.'
+    type: string
+    default: ''

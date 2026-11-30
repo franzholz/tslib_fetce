@@ -13,8 +13,19 @@ services:
       - name: frontend.contentobject
         identifier: 'FORM'
 
-  JambageCom\TslibFetce\EventListener\AfterCacheableContentIsGenerated:
+  # Register SEARCHRESULT content object
+  JambageCom\TslibFetce\ContentObject\SearchResultContentObject:
+    tags:
+      - name: frontend.contentobject
+        identifier: 'SEARCHRESULT'
+
+  JambageCom\TslibFetce\EventListener\ContentPostProcEventListener:
     tags:
       - name: event.listener
         identifier: 'tslib-fetce/after-cacheable-content-is-generated'
+        method: 'onAfterCacheableContentIsGenerated'
         event: TYPO3\CMS\Frontend\Event\AfterCacheableContentIsGeneratedEvent
+      - name: event.listener
+        identifier: 'tslib-fetce/after-cached-page-is-rendered'
+        method: 'onAfterCachedPageIsRendered'
+        event: TYPO3\CMS\Frontend\Event\AfterCachedPageIsRenderedEvent

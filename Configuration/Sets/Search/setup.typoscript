@@ -10,20 +10,14 @@ tt_content.search.20 {
 	languageField.tt_content = sys_language_uid
 	renderObj = COA
 	renderObj {
-
 		10 = TEXT
 		10.field = pages_title
 		10.htmlSpecialChars = 1
 		10.typolink {
 			parameter.field = uid
-			target < lib.parseTarget
 			target =
 			target.override = {$styles.content.searchresult.resultTarget}
-			additionalParams.data = register:SWORD_PARAMS
-			additionalParams.required = 1
-			additionalParams.wrap = &no_cache=1
 		}
-		10.htmlSpecialChars = 1
 		10.wrap = <h3 class="csc-searchResultHeader">|</h3>
 
 		20 = COA
@@ -63,7 +57,6 @@ tt_content.search.20 {
 	prev = TEXT
 	prev.data = LLL:EXT:tslib_fetce/Resources/Private/Language/locallang.xlf:search.searchResultPrev
 
-	target < lib.parseTarget
 	target =
 	target.override = {$styles.content.searchresult.target}
 
@@ -99,10 +92,8 @@ tt_content.search.30 {
 	locationData = HTTP_POST_VARS
 	no_cache = 1
 
-	stdWrap.wrap = <table border="0" cellspacing="1" cellpadding="1" class="csc-searchform">  | </table>
+	stdWrap.wrap = <table border="0" cellspacing="1" cellpadding="1" class="csc-searchform"> | </table>
 	stdWrap {
-		editIcons.iconTitle.data = LLL:EXT:tslib_fetce/Resources/Private/Language/locallang.xlf:eIcon.search
-
 		prefixComment = 2 | Search form inserted:
 	}
 }

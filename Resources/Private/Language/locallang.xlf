@@ -3,6 +3,24 @@
 	<file source-language="en" datatype="plaintext" original="EXT:tslib_fetce/Resources/Private/Language/locallang.xlf" date="2015-10-29T17:46:32Z" product-name="tslib_fetce">
 		<header/>
 		<body>
+			<trans-unit id="tt_content.CType.mailform">
+				<source>Mail Form (FE_DATA)</source>
+			</trans-unit>
+			<trans-unit id="tt_content.bodytext.mailform">
+				<source>Form configuration</source>
+			</trans-unit>
+			<trans-unit id="tt_content.pages.mailform">
+				<source>Target page (Redirect)</source>
+			</trans-unit>
+			<trans-unit id="tt_content.subheader.mailform">
+				<source>Recipient email</source>
+			</trans-unit>
+			<trans-unit id="tt_content.CType.search">
+				<source>Search Form &amp; Result</source>
+			</trans-unit>
+			<trans-unit id="tt_content.pages.search">
+				<source>Send search to page</source>
+			</trans-unit>
 			<trans-unit id="forms_mail_title">
 				<source>Mail Form</source>
 			</trans-unit>
