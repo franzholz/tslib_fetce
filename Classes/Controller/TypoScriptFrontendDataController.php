@@ -260,8 +260,6 @@ class TypoScriptFrontendDataController
     public function executeFunctions(): void
     {
         // Instantiate \TYPO3\CMS\Frontend\ContentObject\ContentObjectRenderer to execute the user function
-        /** @var $cObj ContentObjectRenderer */
-        $cObj = GeneralUtility::makeInstance(ContentObjectRenderer::class);
         foreach ($this->extUserFuncs as $table => $userFunc) {
             $setup = $this->extUserFuncsConf[$table];
             $parts = explode('->', $userFunc);
