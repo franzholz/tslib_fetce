@@ -20,8 +20,8 @@ Requirements
 
 .. |TYPO3| image:: https://shields.io/badge/TYPO3-Extension-orange?logo=TYPO3
    :target: https://typo3.org/extension/tslib_fetce
-.. |Monthly Downloads| image:: https://pugx.org/jambagecom/tslib-fetce/d/monthly
+.. |Monthly Downloads| image:: https://poser.pugx.org/jambagecom/tslib-fetce/d/monthly
    :target: https://packagist.org/packages/jambagecom/tslib-fetce
-.. |Latest Stable Version| image:: https://pugx.org/jambagecom/tslib-fetce/v
+.. |Latest Stable Version| image:: https://poser.pugx.org/jambagecom/tslib-fetce/v
    :target: https://packagist.org/packages/jambagecom/tslib-fetce
 
