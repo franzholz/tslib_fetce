@@ -139,14 +139,14 @@ class FormContentObject extends AbstractContentObject
                                 ? $this->cObj->stdWrap($singleKeyArray['label'] ?? '', $singleKeyArray['label.'])
                                 : (string)$singleKeyArray['label'];
                         }
-                        [$temp] = explode('|', $label);
+                        $temp[] = explode('|', (string)$label)[0];
                         $type = '';
                         if (isset($singleKeyArray['type']) || isset($singleKeyArray['type.'])) {
                             $type = isset($singleKeyArray['type.'])
                                 ? $this->cObj->stdWrap($singleKeyArray['type'] ?? '', $singleKeyArray['type.'])
                                 : (string)$singleKeyArray['type'];
                         }
-                        [$temp] = explode('|', $type);
+                        $temp[] = explode('|', (string)$type)[0];
                         $required = '';
                         if (isset($singleKeyArray['required']) || isset($singleKeyArray['required.'])) {
                             $required = isset($singleKeyArray['required.'])
@@ -154,7 +154,7 @@ class FormContentObject extends AbstractContentObject
                                 : (string)$singleKeyArray['required'];
                         }
                         if ($required) {
-                            $temp = '*' . $temp;
+                            $temp[1] = '*' . $temp[1];
                         }
                         $singleValue = '';
                         if (isset($singleKeyArray['value']) || isset($singleKeyArray['value.'])) {
@@ -162,7 +162,7 @@ class FormContentObject extends AbstractContentObject
                                 ? $this->cObj->stdWrap($singleKeyArray['value'] ?? '', $singleKeyArray['value.'])
                                 : (string)$singleKeyArray['value'];
                         }
-                        [$temp] = explode('|', $singleValue);
+                        $temp[] = explode('|', (string)$singleValue)[0];
                         if (
                             isset($singleKeyArray['valueArray.']) &&
                             is_array($singleKeyArray['valueArray.'])
@@ -177,7 +177,7 @@ class FormContentObject extends AbstractContentObject
                                             ? $this->cObj->stdWrap($singleKey_valueArray['label'] ?? '', $singleKey_valueArray['label.'])
                                             : (string)$singleKey_valueArray['label'];
                                     }
-                                    [$temp_valueArray] = explode('=', $valueArrayLabel);
+                                    $temp_valueArray[] = explode('=', (string)$valueArrayLabel)[0];
                                     $selected = '';
                                     if (isset($singleKey_valueArray['selected']) || isset($singleKey_valueArray['selected.'])) {
                                         $selected = isset($singleKey_valueArray['selected.'])
@@ -185,7 +185,7 @@ class FormContentObject extends AbstractContentObject
                                             : (string)$singleKey_valueArray['selected'];
                                     }
                                     if ($selected) {
-                                        $temp_valueArray = '*' . $temp_valueArray;
+                                        $temp_valueArray[0] = '*' . $temp_valueArray[0];
                                     }
                                     $singleKeyValue = '';
                                     if (isset($singleKey_valueArray['value']) || isset($singleKey_valueArray['value.'])) {
@@ -193,11 +193,11 @@ class FormContentObject extends AbstractContentObject
                                             ? $this->cObj->stdWrap($singleKey_valueArray['value'] ?? '', $singleKey_valueArray['value.'])
                                             : (string)$singleKey_valueArray['value'];
                                     }
-                                    [$temp_valueArray] = explode(',', $singleKeyValue);
+                                    $temp_valueArray[] = explode(',', (string)$singleKeyValue)[0];
                                     $temp_accumulated[] = implode('=', $temp_valueArray);
                                 }
                             }
-                            $temp = implode(',', $temp_accumulated);
+                            $temp[2] = implode(',', $temp_accumulated);
                         }
                         $specialEval = '';
                         if (isset($singleKeyArray['specialEval']) || isset($singleKeyArray['specialEval.'])) {
@@ -205,7 +205,7 @@ class FormContentObject extends AbstractContentObject
                                 ? $this->cObj->stdWrap($singleKeyArray['specialEval'] ?? '', $singleKeyArray['specialEval.'])
                                 : (string)$singleKeyArray['specialEval'];
                         }
-                        [$temp] = explode('|', $specialEval);
+                        $temp[] = explode('|', (string)$specialEval)[0];
                         $dataArray[$dataKey] = implode('|', $temp);
                         $dataKey++;
                     }
@@ -254,8 +254,8 @@ class FormContentObject extends AbstractContentObject
             }
 
             if ($isValidRow) {
-                $part0 = (string)($parts ?? '');
-                $part1 = (string)($parts ?? '');
+                $part0 = (string)($parts[0] ?? '');
+                $part1 = (string)($parts[1] ?? '');
                 $removeXss = true;
                 if (!empty($dontXssArray)) {
                     foreach ($dontXssArray as $fieldname) {
@@ -273,13 +273,14 @@ class FormContentObject extends AbstractContentObject
                     $confData['label'] = trim($part0);
                 }
                 // field:
+                // field:
                 $fParts = explode(',', $part1);
-                $fParts = trim($fParts);
-                if (str_starts_with($fParts, '*')) {
+                $fParts[0] = trim($fParts[0]);
+                if (str_starts_with($fParts[0], '*')) {
                     $confData['required'] = 1;
-                    $fParts = substr($fParts, 1);
+                    $fParts[0] = substr($fParts[0], 1);
                 }
-                $typeParts = explode('=', $fParts);
+                $typeParts = explode('=', $fParts[0]);
                 $confData['type'] = trim(strtolower(end($typeParts)));
 
                 if (count($typeParts) === 1) {
@@ -296,8 +297,9 @@ class FormContentObject extends AbstractContentObject
                         $attachmentCounter = (string)((int)$attachmentCounter + 1);
                     }
                 } else {
-                    $confData['fieldname'] = str_replace(' ', '_', trim($typeParts));
+                    $confData['fieldname'] = str_replace(' ', '_', trim($typeParts[0]));
                 }
+
                 $confData['fieldname'] = htmlspecialchars($confData['fieldname']);
                 $wrapFieldName = '';
                 if (isset($conf['wrapFieldName']) || isset($conf['wrapFieldName.'])) {
@@ -465,25 +467,24 @@ class FormContentObject extends AbstractContentObject
 
                     case 'radio':
                         $option = '';
-                        $valueParts = explode(',', (string)($parts ?? ''));
+                        $valueParts = explode(',', (string)($parts[2] ?? ''));
                         $items = [];
                         $default = '';
                         $pCount = count($valueParts);
-                        for ($a = 0; $a < $pCount; $a++) {
-                            $valueParts[$a] = trim($valueParts[$a]);
-                            if (str_starts_with($valueParts[$a], '*')) {
-                                $sel = 'checked';
-                                $valueParts[$a] = substr($valueParts[$a], 1);
+                        for ($a = 0; $a < $iCount; $a++) {
+                            $optionParts = '';
+                            $radioId = $prefix . $fName . $this->cleanFormName($items[$a][0]);
+                            $radioLabelIdAttribute = $accessibility ? ' id="' . htmlspecialchars($radioId) . '"' : '';
+                            $optionParts .= '<input type="radio" name="' . $confData['fieldname'] . '"' . $radioLabelIdAttribute . ' value="' . htmlspecialchars($items[$a][1]) . '"' . ((string)$items[$a][1] === (string)$default ? ' checked="checked"' : '') . $addParams . $xhtmlFix . '>';
+                            if ($accessibility) {
+                                $label = isset($conf['radioWrap.']) ? $this->cObj->stdWrap(trim($items[$a][0]), $conf['radioWrap.']) : trim($items[$a][0]);
+                                $optionParts .= '<label for="' . htmlspecialchars($radioId) . '">' . $label . '</label>';
                             } else {
-                                $sel = '';
+                                $optionParts .= isset($conf['radioWrap.']) ? $this->cObj->stdWrap(trim($items[$a][0]), $conf['radioWrap.']) : htmlspecialchars(trim($items[$a][0]));
                             }
-                            $subParts = explode('=', $valueParts[$a]);
-                            $subParts = isset($subParts) ? trim($subParts) : trim($subParts);
-                            $items[] = $subParts;
-                            if ($sel) {
-                                $default = $subParts;
-                            }
+                            $option .= isset($conf['radioInputWrap.']) ? $this->cObj->stdWrap($optionParts, $conf['radioInputWrap.']) : $optionParts;
                         }
+
                         $noValueInsert = 0;
                         if (isset($conf['noValueInsert']) || isset($conf['noValueInsert.'])) {
                             $noValueInsert = isset($conf['noValueInsert.'])
@@ -525,7 +526,7 @@ class FormContentObject extends AbstractContentObject
                         $fieldCode = $option;
                         break;
                     case 'hidden':
-                        $value = isset($parts) ? trim((string)$parts) : '';
+                        $value = isset($parts[2]) ? trim((string)$parts[2]) : '';
                         if ($value !== '') {
                             if (GeneralUtility::inList($confData['fieldname'], 'auto_respond_msg')) {
                                 $hmacChecksum = $this->hashService->hmac($value, 'content_form');
@@ -542,13 +543,13 @@ class FormContentObject extends AbstractContentObject
                         break;
                     case 'property':
                         if (GeneralUtility::inList('type,locationData,goodMess,badMess,emailMess', $confData['fieldname'])) {
-                            $value = isset($parts) ? trim((string)$parts) : '';
+                            $value = isset($parts[2]) ? trim((string)$parts[2]) : '';
                             $propertyOverride[$confData['fieldname']] = $value;
                             $conf[$confData['fieldname']] = $value;
                         }
                         break;
                     case 'submit':
-                        $value = isset($parts) ? trim((string)$parts) : '';
+                        $value = isset($parts[2]) ? trim((string)$parts[2]) : '';
                         if (isset($conf['image.']) && is_array($conf['image.'])) {
                             $this->cObj->data[$this->cObj->currentValKey] = $value;
                             $image = $this->cObj->cObjGetSingle('IMG_RESOURCE', $conf['image.']);
@@ -575,34 +576,34 @@ class FormContentObject extends AbstractContentObject
                         }
                         break;
                     case 'reset':
-                        $value = isset($parts) ? trim((string)$parts) : '';
+                        $value = isset($parts[2]) ? trim((string)$parts[2]) : '';
                         $fieldCode = sprintf('<input type="reset" name="%s"%s value="%s"%s' . $xhtmlFix . '>', $confData['fieldname'], $elementIdAttribute, htmlspecialchars($value, ENT_COMPAT, 'UTF-8', false), $addParams);
                         break;
                     case 'label':
-                        $value = isset($parts) ? trim((string)$parts) : '';
+                        $value = isset($parts[2]) ? trim((string)$parts[2]) : '';
                         $fieldCode = nl2br(htmlspecialchars($value));
                         break;
                     default:
-                        $value = isset($parts) ? trim((string)$parts) : '';
+                        $value = isset($parts[2]) ? trim((string)$parts[2]) : '';
                         $confData['type'] = 'comment';
                         $fieldCode = $value . '&nbsp;';
                 }
 
                 if ($fieldCode) {
                     // Checking for special evaluation modes:
-                    if (isset($parts) && trim((string)$parts) !== '' && GeneralUtility::inList('textarea,input,password', $confData['type'])) {
-                        $value = trim((string)$parts);
+                    if (isset($parts[3]) && trim((string)$parts[3]) !== '' && GeneralUtility::inList('textarea,input,password', $confData['type'])) {
+                        $value = trim((string)$parts[3]);
                         $modeParameters = GeneralUtility::trimExplode(':', $value, true);
                     } else {
                         $modeParameters = [];
                     }
-                    if (isset($modeParameters)) {
+                    if (isset($modeParameters[0])) {
                         // Adding evaluation based on settings:
-                        switch ((string)$modeParameters) {
+                        switch ((string)$modeParameters[0]) {
                             case 'EREG':
                                 $fieldlist[] = '_EREG';
-                                $fieldlist[] = $modeParameters ?? '';
-                                $fieldlist[] = $modeParameters ?? '';
+                                $fieldlist[] = $modeParameters[1] ?? '';
+                                $fieldlist[] = $modeParameters[2] ?? '';
                                 $confData['required'] = 1;
                                 break;
                             case 'EMAIL':

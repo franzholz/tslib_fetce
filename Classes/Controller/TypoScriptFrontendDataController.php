@@ -201,8 +201,7 @@ class TypoScriptFrontendDataController
             }
         }
     }
-
-        /**
+    /**
      * Includes the submit scripts found in ->extScripts (filled in by the start() function)
      */
     public function includeScripts(): void
@@ -226,8 +225,8 @@ class TypoScriptFrontendDataController
             $parts = explode('->', $userFunc);
             $error = true;
             if (count($parts) === 2) {
-                $className = ltrim($parts, '\\');
-                $functionName = $parts;
+                $className = ltrim($parts[0], '\\');
+                $functionName = $parts[1];
 
                 if (class_exists($className) && method_exists($className, $functionName)) {
                     $userObject = GeneralUtility::makeInstance($className);
