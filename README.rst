@@ -5,8 +5,8 @@
 TYPO3 extension tslib_fetce
 ============================
 
-:Repository:  https://github.com
-:TER:         https://typo3.org
+:Repository:  https://github.com/franzholz/tslib_fetce
+:TER:         https://typo3.org/extension/tslib_fetce/
 
 This extension brings the removed TYPO3 4.x class ``tslib_feTCE``, the legacy ``FORM`` and ``SEARCHRESULT`` content objects, and the ``processScript`` / ``FEData`` submit processing back into TYPO3 14.3 LTS and later.
 
@@ -16,11 +16,12 @@ Requirements
 ------------
 
 * TYPO3 14.0.0 - 14.3.99 (PHP 8.2 - 8.5)
-* `jambagecom/div2007 <https://typo3.org>`__ (>= 2.4.10)
+* `jambagecom/div2007 <https://typo3.org/extension/div2007/>`__ (>= 2.4.10)
 
-.. |TYPO3| image:: https://shields.io
-   :target: https://typo3.org
-.. |Monthly Downloads| image:: https://pugx.org
-   :target: https://packagist.org
-.. |Latest Stable Version| image:: https://pugx.org
-   :target: https://packagist.org
+.. |TYPO3| image:: https://shields.io/badge/TYPO3-Extension-orange?logo=TYPO3
+   :target: https://typo3.org/extension/tslib_fetce
+.. |Monthly Downloads| image:: https://pugx.org/jambagecom/tslib-fetce/d/monthly
+   :target: https://packagist.org/packages/jambagecom/tslib-fetce
+.. |Latest Stable Version| image:: https://pugx.org/jambagecom/tslib-fetce/v
+   :target: https://packagist.org/packages/jambagecom/tslib-fetce
+
