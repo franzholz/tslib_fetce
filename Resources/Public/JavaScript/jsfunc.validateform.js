@@ -11,144 +11,122 @@
  * The TYPO3 project - inspiring people to share!
  */
 
-
-function validateForm(theFormname,theFieldlist,goodMess,badMess,emailMess) {
-	var formObject = document[theFormname];
+function validateForm(theFormname, theFieldlist, goodMess, badMess, emailMess) {
+	let formObject = document[theFormname];
 	if (!formObject) {
 		formObject = document.getElementById(theFormname);
 	}
-	if (formObject && theFieldlist) {
-		var index=1;
-		var theField = split(theFieldlist, ",", index);
-		var msg="";
-		var theEreg = '';
-		var theEregMsg = '';
-		var specialMode = '';
-		var theLabel, a;
+	if (!formObject) {
+		return true;
+	}
 
-		while (theField) {
-			theEreg = '';
-			specialMode = '';
+	let msg = '';
+	if (theFieldlist) {
+		const parts = String(theFieldlist).split(',');
+		let index = 0;
 
-				// Check special modes:
-			if (theField == '_EREG')	{	// EREG mode: _EREG,[error msg],[JS ereg],[fieldname],[field Label]
+		while (index < parts.length && parts[index] !== '') {
+			let theField = parts[index];
+			let theEreg = '';
+			let theEregMsg = '';
+			let specialMode = '';
+
+			// Check special modes:
+			if (theField === '_EREG') {
+				// EREG mode: _EREG,[error msg],[JS ereg],[fieldname],[field Label]
 				specialMode = theField;
-
 				index++;
-				theEregMsg = split(theFieldlist, ",", index);
+				theEregMsg = parts[index] ?? '';
 				index++;
-				theEreg = split(theFieldlist, ",", index);
-			} else if (theField == '_EMAIL') {
+				theEreg = parts[index] ?? '';
+			} else if (theField === '_EMAIL') {
 				specialMode = theField;
 			}
 
-				// Get real field name if special mode has been set:
+			// Get real field name if special mode has been set:
 			if (specialMode) {
 				index++;
-				theField = split(theFieldlist, ",", index);
+				theField = parts[index] ?? '';
 			}
 
 			index++;
-			theLabel = split(theFieldlist, ",", index);
-			theField = theField;
-			if (formObject[theField]) {
-				var fObj = formObject[theField];
-				var type = fObj.type;
-				if (!fObj.type) {
-					type = "radio";
-				}
-				var value="";
-				switch(type) {
-					case "text":
-					case "textarea":
-					case "password":
-					case "file":
+			const theLabel = parts[index] ?? '';
+
+			if (theField && formObject[theField]) {
+				const fObj = formObject[theField];
+				const type = fObj.type || 'radio';
+				let value = '';
+
+				switch (type) {
+					case 'text':
+					case 'textarea':
+					case 'password':
+					case 'file':
 						value = fObj.value;
-					break;
-					case "select-one":
-						if (fObj.selectedIndex>=0) {
+						break;
+					case 'select-one':
+						if (fObj.selectedIndex >= 0) {
 							value = fObj.options[fObj.selectedIndex].value;
 						}
-					break;
-					case "select-multiple":
-						var l=fObj.length;
-						for (a=0;a<l;a++) {
+						break;
+					case 'select-multiple':
+						for (let a = 0; a < fObj.length; a++) {
 							if (fObj.options[a].selected) {
-								 value += fObj.options[a].value;
+								value += fObj.options[a].value;
 							}
 						}
-					break;
-					case "radio":
-					case "checkbox":
-						var len=fObj.length;
-						if (len) {
-							for (a=0;a<len;a++) {
+						break;
+					case 'radio':
+					case 'checkbox':
+						if (fObj.length) {
+							for (let a = 0; a < fObj.length; a++) {
 								if (fObj[a].checked) {
 									value = fObj[a].value;
 								}
 							}
-						} else {
-							if (fObj.checked) {
-								value = fObj.value;
-							}
+						} else if (fObj.checked) {
+							value = fObj.value;
 						}
-					break;
+						break;
 					default:
-						value = 1;
+						value = '1';
 				}
 
-				switch(specialMode) {
-					case "_EMAIL":
-						var theRegEx_notValid = new RegExp("(@.*@)|(\.\.)|(@\.)|(\.@)|(^\.)", "gi");
-						var theRegEx_isValid = new RegExp("^.+\@[a-zA-Z0-9\-\.]+\.([a-zA-Z]{2,4}|[0-9]{1,3})$","");
-						if (!theRegEx_isValid.test(value))	{	// This part was supposed to be a part of the condition: " || theRegEx_notValid.test(value)" - but I couldn't make it work (Mozilla Firefox, linux) - Anyone knows why?
-							msg+="\n"+theLabel+' ('+(emailMess ? emailMess : 'Email address not valid!')+')';
+				switch (specialMode) {
+					case '_EMAIL': {
+						const theRegExNotValid = /(@.*@)|(\.\.)|(@\.)|(\.@)|(^\.)/i;
+						const theRegExIsValid = /^[^\s@]+@[a-zA-Z0-9.-]+\.([a-zA-Z]{2,24}|[0-9]{1,3})$/;
+						if (!theRegExIsValid.test(value) || theRegExNotValid.test(value)) {
+							msg += '\n' + theLabel + ' (' + (emailMess || 'Email address not valid!') + ')';
 						}
-					break;
-					case "_EREG":
-						var theRegEx_isValid = new RegExp(theEreg,"");
-						if (!theRegEx_isValid.test(value)) {
-							msg+="\n"+theLabel+' ('+theEregMsg+')';
+						break;
+					}
+					case '_EREG': {
+						const theRegExIsValid = new RegExp(theEreg);
+						if (!theRegExIsValid.test(value)) {
+							msg += '\n' + theLabel + ' (' + theEregMsg + ')';
 						}
-					break;
+						break;
+					}
 					default:
 						if (!value) {
-							msg+="\n"+theLabel;
+							msg += '\n' + theLabel;
 						}
-                    break;
+						break;
 				}
 			}
 			index++;
-			theField = split(theFieldlist, ",", index);
-		}
-		if (msg) {
-			var theBadMess = badMess;
-			if (!theBadMess) {
-				theBadMess = "You must fill in these fields:";
-			}
-			theBadMess+="\n";
-			alert(theBadMess+msg);
-			return false;
-		} else {
-			var theGoodMess = goodMess;
-			if (theGoodMess) {
-				alert(theGoodMess);
-			}
-			return true;
 		}
 	}
-}
-function split(theStr1, delim, index) {
-	var theStr = ''+theStr1;
-	var lengthOfDelim = delim.length;
-	var sPos = -lengthOfDelim;
-	var a, ePos;
-	if (index<1) {index=1;}
-	for (a=1; a<index; a++) {
-		sPos = theStr.indexOf(delim, sPos+lengthOfDelim);
-		if (sPos==-1)	{return null;}
+
+	if (msg) {
+		const theBadMess = (badMess || 'You must fill in these fields:') + '\n';
+		alert(theBadMess + msg);
+		return false;
 	}
-	ePos = theStr.indexOf(delim, sPos+lengthOfDelim);
-	if(ePos == -1)	{ePos = theStr.length;}
-	return (theStr.substring(sPos+lengthOfDelim,ePos));
+
+	if (goodMess) {
+		alert(goodMess);
+	}
+	return true;
 }

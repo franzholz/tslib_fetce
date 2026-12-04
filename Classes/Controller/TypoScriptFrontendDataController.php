@@ -1,5 +1,7 @@
 <?php
 
+declare(strict_types=1);
+
 namespace JambageCom\TslibFetce\Controller;
 
 /*
@@ -14,35 +16,19 @@ namespace JambageCom\TslibFetce\Controller;
  *
  * The TYPO3 project - inspiring people to share!
  */
-/**
- * Class for the built TypoScript based Front End
- *
- * This class has a lot of functions and internal variable which are use from index_ts.php.
- * The class has formerly been instantiated as $GLOBALS['TSFE'] in index_ts.php.
- * The use of this class should be inspired by the order of function calls as found in index_ts.php.
- *
- * Revised for TYPO3 3.6 June/2003 by Kasper Skårhøj
- * XHTML compliant
- *
- * @author Kasper Skårhøj <kasperYYYY@typo3.com>
- */
 use Psr\Http\Message\ServerRequestInterface;
 use Psr\Log\LoggerInterface;
+use Psr\Log\LogLevel;
 
-use TYPO3\CMS\Core\Cache\CacheManager;
 use TYPO3\CMS\Core\Context\Context;
 use TYPO3\CMS\Core\Database\ConnectionPool;
-use TYPO3\CMS\Core\Information\Typo3Version;
-use TYPO3\CMS\Core\Log\LogLevel;
-use TYPO3\CMS\Core\Resource\Exception\InvalidFileNameException;
-use TYPO3\CMS\Core\Resource\Exception\InvalidPathException;
 use TYPO3\CMS\Core\Resource\Exception\FileDoesNotExistException;
 use TYPO3\CMS\Core\Resource\Exception\InvalidFileException;
+use TYPO3\CMS\Core\Resource\Exception\InvalidFileNameException;
+use TYPO3\CMS\Core\Resource\Exception\InvalidPathException;
 use TYPO3\CMS\Core\TimeTracker\TimeTracker;
 use TYPO3\CMS\Core\Utility\GeneralUtility;
-use TYPO3\CMS\Extbase\Configuration\ConfigurationManager;
 use TYPO3\CMS\Extbase\Service\CacheService;
-use TYPO3\CMS\Frontend\ContentObject\ContentObjectRenderer;
 use TYPO3\CMS\Frontend\Resource\FilePathSanitizer;
 
 use JambageCom\TslibFetce\Utility\FormUtility;
@@ -51,54 +37,46 @@ use JambageCom\TslibFetce\Utility\FormUtility;
  * Form-data processing class.
  * Used by the FE_DATA object found in TSref. Quite old fashioned and used only by a few extensions, like good old 'tt_guest' and 'tt_board'
  *
- * @author	Kasper Skårhøj <kasperYYYY@typo3.com>
+ * @author Kasper Skårhøj <kasperYYYY@typo3.com>
  * @package TYPO3
  * @subpackage tslib_fetce
  */
 class TypoScriptFrontendDataController
 {
-    public $extScripts = [];
-    public $extScriptsConf = [];
-    public $extUserFuncs = [];
-    public $extUserFuncsConf = [];
-    public $newData = [];
-    public $extraList = 'pid';
+    public array $extScripts = [];
+    public array $extScriptsConf = [];
+    public array $extUserFuncs = [];
+    public array $extUserFuncsConf = [];
+    public array $newData = [];
+    public string $extraList = 'pid';
 
     /**
      * If set, the global tt-timeobject is used to log the performance.
-     *
-     * @var bool
      */
-    public $tt_track = true;
+    public bool $tt_track = true;
 
     /**
      * Always set via setRequest() after instantiation
      */
     protected ?ServerRequestInterface $request = null;
 
-
     public function __construct(
         private readonly Context $context,
         private readonly LoggerInterface $logger,
+        private readonly CacheService $cacheService,
+        private readonly ConnectionPool $connectionPool,
     ) {}
 
     /**
-    * @var \TYPO3\CMS\Extbase\Service\CacheService
-    */
-    protected $cacheService;
-
-    /**
-    * Starting the processing of user input.
-    * Traverses the input data and fills in the array, $this->extScripts with references to files which are then included by includeScripts() (called AFTER start() in tslib_fe) or
-    * the $this->extUserFuncs with the user functions
-    * These scripts will then put the content into the database.
-    *
-    * @param	array		Input data coming from typ. $_POST['data'] vars
-    * @param	array		TypoScript configuration for the FEDATA object, $this->config['FEData.']
-    * @return	void
-    * @see TYPO3 4.5 tslib_fe::fe_tce(), includeScripts()
-    */
-    public function start($data, $FEData): void
+     * Starting the processing of user input.
+     * Traverses the input data and fills in the array, $this->extScripts with references to files which are then included by includeScripts() (called AFTER start() in tslib_fe) or
+     * the $this->extUserFuncs with the user functions
+     * These scripts will then put the content into the database.
+     *
+     * @param array $data Input data coming from typ. $_POST['data'] vars
+     * @param array $FEData TypoScript configuration for the FEDATA object, $this->config['FEData.']
+     */
+    public function start(array $data, array $FEData): void
     {
         $request = $this->getRequest();
         $pageInformation = $request->getAttribute('frontend.page.information');
@@ -109,21 +87,22 @@ class TypoScriptFrontendDataController
                 isset($FEData[$table . '.']) &&
                 is_array($FEData[$table . '.'])
             ) {
-                $sep = !empty($FEData[$table . '.']['separator']) ? $FEData[$table . '.']['separator'] : LF;
+                $tableConf = $FEData[$table . '.'];
+                $sep = !empty($tableConf['separator']) ? (string)$tableConf['separator'] : LF;
                 foreach ($id_arr as $id => $field_arr) {
                     $this->newData[$table][$id] = [];
-                    if (strstr($id, 'NEW')) {   // NEW
+                    if (str_contains((string)$id, 'NEW')) {   // NEW
                         // Defaults:
-                        if (!empty($FEData[$table . '.']['default.'])) {
-                            $this->newData[$table][$id] = $FEData[$table . '.']['default.'];
+                        if (!empty($tableConf['default.']) && is_array($tableConf['default.'])) {
+                            $this->newData[$table][$id] = $tableConf['default.'];
                         }
-                        if (!empty($FEData[$table . '.']['autoInsertPID'])) {
+                        if (!empty($tableConf['autoInsertPID']) && $pageInformation !== null) {
                             $this->newData[$table][$id]['pid'] = $pageInformation->getId();
                         }
                         // Insert external data:
                         if (is_array($field_arr)) {
                             foreach ($field_arr as $field => $value) {
-                                if ($FEData[$table . '.']['allowNew.'][$field]) {
+                                if (!empty($tableConf['allowNew.'][$field])) {
                                     if (is_array($value)) {
                                         $this->newData[$table][$id][$field] = implode($sep, $value);
                                     } else {
@@ -134,40 +113,31 @@ class TypoScriptFrontendDataController
                         }
 
                         // Double post check
-                        $dPC_field = $FEData[$table . '.']['doublePostCheck'];
-                        $doublePostCheckFields = '';
-                        if (
-                            isset($FEData[$table . '.']['doublePostCheck.']) &&
-                            isset($FEData[$table . '.']['doublePostCheck.']['fields'])
-                        ) {
-                            $doublePostCheckFields = $FEData[$table . '.']['doublePostCheck.']['fields'];
-                        }
+                        $dPC_field = (string)($tableConf['doublePostCheck'] ?? '');
+                        $doublePostCheckFields = (string)($tableConf['doublePostCheck.']['fields'] ?? '');
 
                         if (
                             is_array($this->newData[$table][$id]) &&
-                            $dPC_field
+                            $dPC_field !== ''
                         ) {
-                            $doublePostCheckKey =
-                                $formUtility->calcDoublePostKey(
-                                    $this->newData[$table][$id],
-                                    $doublePostCheckFields
-                                );
+                            $doublePostCheckKey = $formUtility->calcDoublePostKey(
+                                $this->newData[$table][$id],
+                                $doublePostCheckFields
+                            );
                             if (
                                 $formUtility->checkDoublePostExist(
-                                    $table,
+                                    (string)$table,
                                     $dPC_field,
                                     $doublePostCheckKey
                                 )
                             ) {
-                                unset($this->newData[$table][$id]);	// Unsetting the whole thing, because it shall not be saved.
-                                if (
-                                    defined('TYPO3_DLOG') && TYPO3_DLOG ||
-                                    isset($GLOBALS['TYPO3_CONF_VARS']['SC_OPTIONS']['t3lib/class.t3lib_div.php']['devLog'])
-                                ) {
-                                    $this->logger->log(LogLevel::INFO, '"FEData": Submitted record to table ' .  $table . ' was doublePosted (key: ' . $doublePostCheckKey . '). Nothing saved.', '');
-                                }
+                                unset($this->newData[$table][$id]); // Unsetting the whole thing, because it shall not be saved.
+                                $this->logger->log(
+                                    LogLevel::INFO,
+                                    '"FEData": Submitted record to table ' . $table . ' was doublePosted (key: ' . $doublePostCheckKey . '). Nothing saved.'
+                                );
                             } else {
-                                $this->newData[$table][$id][$dPC_field] = $doublePostCheckKey;	// Setting key value
+                                $this->newData[$table][$id][$dPC_field] = $doublePostCheckKey; // Setting key value
                                 $this->extraList .= ',' . $dPC_field;
                             }
                         }
@@ -175,7 +145,7 @@ class TypoScriptFrontendDataController
                         // Insert external data:
                         if (is_array($field_arr)) {
                             foreach ($field_arr as $field => $value) {
-                                if ($FEData[$table . '.']['allowEdit.'][$field]) {
+                                if (!empty($tableConf['allowEdit.'][$field])) {
                                     if (is_array($value)) {
                                         $this->newData[$table][$id][$field] = implode($sep, $value);
                                     } else {
@@ -184,32 +154,32 @@ class TypoScriptFrontendDataController
                                 }
                             }
                         }
+
                         // Internal Override
-                        if (!empty($FEData[$table . '.']['overrideEdit.'])) {
-                            foreach ($FEData[$table . '.']['overrideEdit.'] as $field => $value) {
+                        if (!empty($tableConf['overrideEdit.']) && is_array($tableConf['overrideEdit.'])) {
+                            foreach ($tableConf['overrideEdit.'] as $field => $value) {
                                 $this->newData[$table][$id][$field] = $value;
                             }
                         }
                     }
 
-                    if (!empty($FEData[$table . '.']['userIdColumn'])) {
-                        $this->newData[$table][$id][$FEData[$table . '.']['userIdColumn']] =
+                    if (!empty($tableConf['userIdColumn'])) {
+                        $this->newData[$table][$id][(string)$tableConf['userIdColumn']] =
                             $this->context->getPropertyFromAspect(
                                 'frontend.user',
-                                'uid',
-                                '',
+                                'id',
+                                0
                             );
                     }
                 }
 
-                $processScript = $FEData[$table . '.']['processScript'] ?? '';
-                $processScriptConf = $FEData[$table . '.']['processScript.'] ?? '';
+                $processScript = (string)($tableConf['processScript'] ?? '');
+                $processScriptConf = is_array($tableConf['processScript.'] ?? null) ? $tableConf['processScript.'] : [];
 
-                if ($processScript) {
-                    if (substr($processScript, -4) == '.php') {
-
+                if ($processScript !== '') {
+                    if (str_ends_with($processScript, '.php')) {
                         try {
-                            $incFile = GeneralUtility::makeInstance(FilePathSanitizer::class)->sanitize((string) $processScript);
+                            $incFile = GeneralUtility::makeInstance(FilePathSanitizer::class)->sanitize($processScript);
                         } catch (InvalidFileNameException $e) {
                             $incFile = null;
                         } catch (InvalidPathException|FileDoesNotExistException|InvalidFileException $e) {
@@ -223,7 +193,7 @@ class TypoScriptFrontendDataController
                             $this->extScripts[$table] = $incFile;
                             $this->extScriptsConf[$table] = $processScriptConf;
                         }
-                    } elseif (strpos($processScript, '->')) {
+                    } elseif (str_contains($processScript, '->')) {
                         $this->extUserFuncs[$table] = $processScript;
                         $this->extUserFuncsConf[$table] = $processScriptConf;
                     }
@@ -231,47 +201,36 @@ class TypoScriptFrontendDataController
             }
         }
     }
-
     /**
-    * Includes the submit scripts found in ->extScripts (filled in by the start() function)
-    *
-    * @return	void
-    * @see TYPO3 4.5 tslib_fe::fe_tce(), includeScripts()
-    */
+     * Includes the submit scripts found in ->extScripts (filled in by the start() function)
+     */
     public function includeScripts(): void
     {
         foreach ($this->extScripts as $incFile_table => $incFile) {
             if (@is_file($incFile)) {
-                include($incFile);	// Always start the incFiles with a check of the object fe_tce.  is_object($this);
+                include($incFile); // Always start the incFiles with a check of the object fe_tce. is_object($this);
             } else {
                 $this->logger->error('"' . $incFile . '" file not found!');
             }
         }
     }
 
-
     /**
-    * Executes the submit user functions found in ->extUserFuncs (filled in by the start() function)
-    *
-    * @return   void
-    * @see TYPO3 4.5 tslib_fe::fe_tce(), executeFunctions()
-    */
+     * Executes the submit user functions found in ->extUserFuncs (filled in by the start() function)
+     */
     public function executeFunctions(): void
     {
-        // Instantiate \TYPO3\CMS\Frontend\ContentObject\ContentObjectRenderer to execute the user function
-        /** @var $cObj ContentObjectRenderer */
-        $cObj = GeneralUtility::makeInstance(ContentObjectRenderer::class);
         foreach ($this->extUserFuncs as $table => $userFunc) {
-            $setup = $this->extUserFuncsConf[$table];
+            $setup = $this->extUserFuncsConf[$table] ?? [];
             $parts = explode('->', $userFunc);
             $error = true;
-            if (count($parts) == 2) {
-                $className = '\\' . $parts[0];
+            if (count($parts) === 2) {
+                $className = ltrim($parts[0], '\\');
                 $functionName = $parts[1];
 
-                if (method_exists($className, $functionName)) {
-                    $result =
-                        call_user_func($className . '::' . $functionName, $this, $setup);
+                if (class_exists($className) && method_exists($className, $functionName)) {
+                    $userObject = GeneralUtility::makeInstance($className);
+                    $userObject->$functionName($this, $setup);
                     $error = false;
                 }
             }
@@ -282,18 +241,17 @@ class TypoScriptFrontendDataController
         }
     }
 
-
     /**
-    * Method available to the submit scripts for creating insert queries.
-    * Automatically adds tstamp, crdate, cruser_id field/value pairs.
-    * Will allow only field names which are either found in $GLOBALS['TCA'][...][columns] OR in the $this->extraList
-    * Executes an insert query!
-    *
-    * @param	string		The table name for which to create the insert statement
-    * @param	array		record array with key/value pairs being field/values (already escaped)
-    * @return	int       uid of successfully inserted row
-    */
-    public function execNEWinsert($table, $dataArray)
+     * Method available to the submit scripts for creating insert queries.
+     * Automatically adds tstamp, crdate field/value pairs.
+     * Will allow only field names which are either found in $GLOBALS['TCA'][...][columns] OR in the $this->extraList
+     * Executes an insert query!
+     *
+     * @param string $table The table name for which to create the insert statement
+     * @param array $dataArray record array with key/value pairs being field/values (already escaped)
+     * @return int|false uid of successfully inserted row or false on failure
+     */
+    public function execNEWinsert(string $table, array $dataArray): int|false
     {
         $result = false;
 
@@ -308,83 +266,55 @@ class TypoScriptFrontendDataController
             $dataArray[$field] = $this->context->getPropertyFromAspect('date', 'timestamp');
             $extraList .= ',' . $field;
         }
-        if (!empty($GLOBALS['TCA'][$table]['ctrl']['cruser_id'])) {
-            $field = $GLOBALS['TCA'][$table]['ctrl']['cruser_id'];
-            $dataArray[$field] = 0;
-            $extraList .= ',' . $field;
-        }
 
-        unset($dataArray['uid']);	// uid can never be set
+        unset($dataArray['uid']); // uid can never be set
         $insertFields = [];
 
-        foreach($dataArray as $f => $v) {
+        foreach ($dataArray as $f => $v) {
             if (
-                GeneralUtility::inList($extraList, $f) ||
+                GeneralUtility::inList($extraList, (string)$f) ||
                 isset($GLOBALS['TCA'][$table]['columns'][$f])
             ) {
                 $insertFields[$f] = $v;
             }
         }
 
-        $connectionPool = GeneralUtility::makeInstance(ConnectionPool::class);
-        $databaseConnectionForTable = $connectionPool->getConnectionForTable($table);
+        $databaseConnectionForTable = $this->connectionPool->getConnectionForTable($table);
+        $count = $databaseConnectionForTable->insert(
+            $table,
+            $insertFields
+        );
 
-        $count =
-            $databaseConnectionForTable->insert(
-                $table,
-                $insertFields
-            );
-
-        if ($count) {
-            $result = (int) $databaseConnectionForTable->lastInsertId($table);
+        if ($count > 0) {
+            $result = (int)$databaseConnectionForTable->lastInsertId();
         }
 
         return $result;
     }
 
-
     /**
-    * Clear cache for page id.
-    * If the page id is the current page, then set_no_cache() is called (so page caching is disabled)
-    *
-    * @param	integer		The page id for which to clear the cache
-    * @return	void
-    * @see tslib_fe::set_no_cache()
-    */
-    public function clear_cacheCmd($cacheCmd): void
+     * Clear cache for page id.
+     *
+     * @param int|string $cacheCmd The page id for which to clear the cache
+     */
+    public function clear_cacheCmd(int|string $cacheCmd): void
     {
-        $cacheCmd = intval($cacheCmd);
+        $pageId = (int)$cacheCmd;
 
-        if ($cacheCmd) {
-            $connectionPool = GeneralUtility::makeInstance(ConnectionPool::class);
-            $cacheManager = GeneralUtility::makeInstance(CacheManager::class);
-            $configurationManager = GeneralUtility::getContainer()->get(ConfigurationManager::class);
-
-            $this->cacheService =
-                new CacheService(
-                    $configurationManager,
-                    $cacheManager,
-                    $connectionPool,
-                );
-
-            $this->cacheService->clearPageCache($cacheCmd);
+        if ($pageId > 0) {
+            $this->cacheService->clearPageCache([$pageId]);
         }
     }
 
     /**
-    * Return TypoScript configuration for a table name
-    *
-    * @param	string		The table name for which to return TypoScript configuration (From TS: FEData.[table])
-    * @return	array		TypoScript properties from FEData.[table] - if exists.
-    *               		empty if nothing has been defined
-    */
-    public function getConf($table)
+     * Return TypoScript configuration for a table name
+     *
+     * @param string $table The table name for which to return TypoScript configuration (From TS: FEData.[table])
+     * @return array TypoScript properties from FEData.[table] - if exists, empty if nothing has been defined
+     */
+    public function getConf(string $table): array
     {
-        $result = [];
-        if (isset($this->extScriptsConf[$table])) {
-            $result = $this->extScriptsConf[$table];
-        }
-        return $result;
+        return $this->extScriptsConf[$table] ?? [];
     }
 
     public function setRequest(ServerRequestInterface $request): void

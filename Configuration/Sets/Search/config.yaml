@@ -1,4 +1,4 @@
 name: jambagecom/tslib-fetce-search-set
 label: Fetce Search
-settings:
-  website:
+dependencies:
+  - jambagecom/tslib-fetce-mailform-set

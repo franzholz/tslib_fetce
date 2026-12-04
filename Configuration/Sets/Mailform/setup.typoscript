@@ -1,13 +1,3 @@
-# Hide subheader for old style form element (it is used for recipient mail)
-lib.stdheader.20.if {
-	isFalse = 0
-	isFalse.override = 1
-	isFalse.override {
-		if.equals.field = CType
-		if.value = mailform
-	}
-}
-
 # ******************
 # CType: mailform
 # ******************
@@ -15,7 +5,6 @@ tt_content.mailform = COA
 tt_content.mailform.10 = < lib.stdheader
 tt_content.mailform.20 = FORM
 tt_content.mailform.20 {
-	useDefaultContentObject = 1
 	accessibility = 1
 	noWrapAttr = 1
 	formName = mailform
@@ -30,7 +19,6 @@ tt_content.mailform.20 {
 	COMMENT.layout = <div class="csc-mailform-label">###LABEL###</div>
 	RADIO.layout = <div class="csc-mailform-field">###LABEL### <span class="csc-mailform-radio">###FIELD###</span></div>
 	LABEL.layout = <div class="csc-mailform-field">###LABEL### <span class="csc-mailform-label">###FIELD###</span></div>
-	target < lib.parseTarget
 	target =
 	target.override = {$styles.content.mailform.target}
 	goodMess = {$styles.content.mailform.goodMess}
@@ -48,9 +36,6 @@ tt_content.mailform.20 {
 
 	stdWrap.wrap = <fieldset class="csc-mailform"> | </fieldset>
 	stdWrap {
-		editIcons = tt_content: bodytext, pages, subheader
-		editIcons.iconTitle.data = LLL:EXT:tslib_fetce/Resources/Private/Language/locallang.xlf:eIcon.form
-
 		prefixComment = 2 | Mail form inserted:
 	}
 }

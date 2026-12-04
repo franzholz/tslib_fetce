@@ -1,11 +1,12 @@
 {
   "name": "jambagecom/tslib-fetce",
   "type": "typo3-cms-extension",
-  "description": "This extension brings the TYPO3 4.x class tslib_feTCE and the processScript FEData setup with new features partly back into TYPO3 9 and later",
+  "description": "It brings the removed TYPO3 4.x class tslib_feTCE, the legacy FORM and SEARCHRESULT content objects, and the processScript FEData setup back into TYPO3 14 and later. This is needed by extensions based on the former TYPO3 FORM like tt_board and tt_guest.",
   "keywords": [
     "TYPO3",
     "extension",
-    "tslib_feTCE"
+    "tslib_feTCE",
+    "FORM"
   ],
   "support": {
     "issues": "https://github.com/franzholz/tslib_fetce/issues"
@@ -22,12 +23,15 @@
     "GPL-2.0-or-later"
   ],
   "require": {
-    "typo3/cms-core": "^13 || ^14",
-    "jambagecom/div2007": "^2.4.2"
+    "php": "^8.2",
+    "typo3/cms-core": "^14",
+    "typo3/cms-extbase": "^14",
+    "typo3/cms-frontend": "^14",
+    "jambagecom/div2007": "^2.4.10"
   },
   "autoload": {
     "psr-4": {
-      "JambageCom\\TslibFetce\\": "Classes"
+      "JambageCom\\TslibFetce\\": "Classes/"
     }
   },
   "replace": {
@@ -35,11 +39,11 @@
   },
   "extra": {
     "typo3/cms": {
-        "extension-key": "tslib_fetce",
-        "version": "0.11.0",
-        "Package": {
-            "providesPackages": {}
-        }
+      "extension-key": "tslib_fetce",
+      "version": "0.12.0",
+      "Package": {
+        "providesPackages": {}
+      }
     }
   },
   "require-dev": {

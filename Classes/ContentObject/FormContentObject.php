@@ -1,35 +1,21 @@
 <?php
 
+declare(strict_types=1);
+
 namespace JambageCom\TslibFetce\ContentObject;
 
-/*
- * This file is part of the TYPO3 CMS project.
- *
- * It is free software; you can redistribute it and/or modify it under
- * the terms of the GNU General Public License, either version 2
- * of the License, or any later version.
- *
- * For the full copyright and license information, please read the
- * LICENSE.txt file that was distributed with this source code.
- *
- * The TYPO3 project - inspiring people to share!
- */
 use TYPO3\CMS\Core\Context\Context;
+use TYPO3\CMS\Core\Crypto\HashService;
 use TYPO3\CMS\Core\Domain\Repository\PageRepository;
-use TYPO3\CMS\Core\Information\Typo3Version;
 use TYPO3\CMS\Core\Page\PageRenderer;
 use TYPO3\CMS\Core\Type\DocType;
 use TYPO3\CMS\Core\Utility\ArrayUtility;
-use TYPO3\CMS\Core\Utility\ExtensionManagementUtility;
 use TYPO3\CMS\Core\Utility\GeneralUtility;
 use TYPO3\CMS\Core\Utility\MathUtility;
-use TYPO3\CMS\Core\Utility\PathUtility;
 
 use TYPO3\CMS\Frontend\ContentObject\AbstractContentObject;
-use TYPO3\CMS\Frontend\Typolink\LinkResult;
 use TYPO3\CMS\Frontend\Typolink\LinkResultInterface;
 use TYPO3\CMS\Frontend\Typolink\PageLinkBuilder;
-
 
 use JambageCom\Div2007\Utility\HtmlUtility;
 
@@ -42,144 +28,82 @@ class FormContentObject extends AbstractContentObject
 {
     public function __construct(
         private readonly Context $context,
+        private readonly PageRepository $pageRepository,
+        private readonly PageLinkBuilder $pageLinkBuilder,
+        private readonly PageRenderer $pageRenderer,
+        private readonly HashService $hashService,
     ) {}
 
     /**
-    * Builds a TypoLink to a certain page
-    */
-    protected function buildLinks($theRedirect, $page, $target): LinkResultInterface
+     * Builds a TypoLink to a certain page
+     */
+    protected function buildLinks(mixed $theRedirect, array $page, string $target): LinkResultInterface
     {
-        $linkedResult = null;
-        $url = '';
-        $linkText = '';
-        $linkTarget = '';
         $request = $this->cObj->getRequest();
 
-        $versionService = GeneralUtility::makeInstance(Typo3Version::class);
-        $majorVersion = $versionService->getMajorVersion();
-
-        if ($majorVersion >= 14) {
-            $pageLinkBuilder = GeneralUtility::makeInstance(PageLinkBuilder::class);
-        } else {
-            $pageLinkBuilder = GeneralUtility::makeInstance(PageLinkBuilder::class, $this->cObj);
+        if (MathUtility::canBeInterpretedAsInteger($theRedirect)) {
+            $targetPage = $this->pageRepository->getPage_noCheck((int)$theRedirect);
+            if ($targetPage !== []) {
+                $page = $targetPage;
+            }
         }
 
-        // Internal: Just submit to current page
-        if (!$theRedirect) {
-            if ($majorVersion >= 14) {
-                $linkedResult =
-                    $pageLinkBuilder->buildLink($page, [], $request,  '');
-            } else {
-                $linkedResult = $pageLinkBuilder->build($page, '', $target, []);
-            }
-        } elseif (MathUtility::canBeInterpretedAsInteger($theRedirect)) {
-            // Internal: Submit to page with ID $theRedirect
-            $pageRepository = GeneralUtility::makeInstance(PageRepository::class, $this->context);
-            $page = $pageRepository->getPage_noCheck((int) $theRedirect);
-            if ($majorVersion >= 14) {
-                $linkedResult =
-                    $pageLinkBuilder->buildLink($page, [], $request,  '');
-            } else {
-                $linkedResult = $pageLinkBuilder->build($page, '', $target, []);
-            }
-        } else {
-            if ($majorVersion >= 14) {
-                $linkedResult =
-                    $pageLinkBuilder->buildLink($page, [], $request,  '');
-            } else {
-                    // External URL, redirect-hidden field is rendered!
-                $linkedResult = $pageLinkBuilder->build($page, '', $target, []);
-            }
-            $url = $theRedirect;
-        }
-        // previously: list($LD['totalURL'], $LD['linkText'], $LD['target']) instead of $linkedResult
-        return $linkedResult;
+        return $this->pageLinkBuilder->buildLink($page, [], $request, $target);
     }
 
-
     /**
-    * Builds a TypoLink to a certain page
-    */
-    protected function buildActionLink(&$actionTarget, $page, $theRedirect, $target, $formtype, LinkResultInterface $previousLinkedResult): string
-    {
+     * Builds a TypoLink to a certain page
+     */
+    protected function buildActionLink(
+        string &$actionTarget,
+        array $page,
+        mixed $theRedirect,
+        string $target,
+        mixed $formtype,
+        LinkResultInterface $previousLinkedResult
+    ): string {
         $linkedResult = null;
         $action = '';
-        $actionText = '';
         $actionTarget = '';
         $request = $this->cObj->getRequest();
-        $versionService = GeneralUtility::makeInstance(Typo3Version::class);
-        $majorVersion = $versionService->getMajorVersion();
 
-        if ($majorVersion >= 14) {
-            $pageLinkBuilder = GeneralUtility::makeInstance(PageLinkBuilder::class);
-        } else {
-            $pageLinkBuilder = GeneralUtility::makeInstance(PageLinkBuilder::class, $this->cObj);
-        }
-
-        // Submit to a specific page
         if (MathUtility::canBeInterpretedAsInteger($formtype)) {
-            $pageRepository = GeneralUtility::makeInstance(PageRepository::class, $this->context);
-            $page = $pageRepository->getPage_noCheck((int) $formtype);
-            $page['pagetype'] = '';
-
-            if ($majorVersion >= 14) {
-                $linkedResult =
-                    $pageLinkBuilder->buildLink($page, [], $request,  '');
-            } else {
-                $linkedResult =  $pageLinkBuilder->build($page, '', $target, []);
+            $targetPage = $this->pageRepository->getPage_noCheck((int)$formtype);
+            if ($targetPage !== []) {
+                $page = $targetPage;
             }
-        } elseif ($formtype) {
-            // Submit to external script
-            $action = $formtype;
+            $page['pagetype'] = '';
+            $linkedResult = $this->pageLinkBuilder->buildLink($page, [], $request, $target);
+        } elseif (!empty($formtype)) {
+            $action = (string)$formtype;
         } elseif (MathUtility::canBeInterpretedAsInteger($theRedirect)) {
             $linkedResult = $previousLinkedResult;
         } else {
-            // Submit to "nothing" - which is current page
             $page['pagetype'] = '';
-            if ($majorVersion >= 14) {
-                $linkedResult =
-                    $pageLinkBuilder->buildLink($page, [], $request,  '');
-            } else {
-                $linkedResult = $pageLinkBuilder->build($page, '', $target, []);
-            }
+            $linkedResult = $this->pageLinkBuilder->buildLink($page, [], $request, $target);
         }
-        // previously: list($LD_A['totalURL'], $LD_A['linkText'], $LD_A['target']) instead of $linkedResult
 
-        if (!empty($linkedResult)) {
+        if ($linkedResult instanceof LinkResultInterface) {
             $action = $linkedResult->getUrl();
-            $actionTarget = $linkedResult->geTarget();
+            $actionTarget = $linkedResult->getTarget();
         }
 
         return $action;
     }
 
-
     /**
      * Rendering the cObject, FORM
      *
-     * Note on $formData:
-     * In the optional $formData array each entry represents a line in the ordinary setup.
-     * In those entries each entry (0,1,2...) represents a space normally divided by the '|' line.
-     *
-     * $formData [] = ['Name:', 'name=input, 25 ', 'Default value....'];
-     * $formData [] = ['Email:', 'email=input, 25 ', 'Default value for email....'];
-     *
-     * - corresponds to the $conf['data'] value being :
-     * Name:|name=input, 25 |Default value....||Email:|email=input, 25 |Default value for email....
-     *
-     * If $formData is an array the value of $conf['data'] is ignored.
-     *
      * @param array $conf Array of TypoScript properties
-     * @param array $formData Alternative formdata overriding whatever comes from TypoScript
+     * @param array|string $formData Alternative formdata overriding whatever comes from TypoScript
      * @return string Output
      */
-    public function render($conf = [], $formData = '')
+    public function render($conf = [], $formData = ''): string
     {
         $content = '';
         $xhtmlFix = HtmlUtility::determineXhtmlFix();
         $request = $this->cObj->getRequest();
         $pageInformation = $request->getAttribute('frontend.page.information');
-        $pageRenderer = GeneralUtility::makeInstance(PageRenderer::class);
 
         if (is_array($formData)) {
             $dataArray = $formData;
@@ -187,58 +111,58 @@ class FormContentObject extends AbstractContentObject
         } else {
             $data = '';
             if (isset($conf['data'])) {
-                $data = isset($conf['data.']) ?
-                    $this->cObj->stdWrap($conf['data'], $conf['data.']) :
-                    $conf['data'];
+                $data = isset($conf['data.'])
+                    ? $this->cObj->stdWrap($conf['data'], $conf['data.'])
+                    : $conf['data'];
             }
-            // Clearing dataArr
             $dataArray = [];
-            // Getting the original config
-            if (trim($data)) {
-                $data = str_replace(LF, '||', $data);
+            if (trim((string)$data) !== '') {
+                $data = str_replace(LF, '||', (string)$data);
                 $dataArray = explode('||', $data);
             }
 
-            // Adding the new dataArray config form:
-            if (is_array($conf['dataArray.'])) {
-                // dataArray is supplied
+            if (isset($conf['dataArray.']) && is_array($conf['dataArray.'])) {
                 $sortedKeyArray = ArrayUtility::filterAndSortByNumericKeys($conf['dataArray.'], true);
                 $dataKey = 0;
                 foreach ($sortedKeyArray as $theKey) {
-                    $singleKeyArray = $conf['dataArray.'][$theKey . '.'];
+                    $singleKeyArray = $conf['dataArray.'][$theKey . '.'] ?? null;
                     if (is_array($singleKeyArray)) {
                         $temp = [];
                         $label = '';
                         if (isset($singleKeyArray['label'])) {
-                            $label = str_replace(':', '', $singleKeyArray['label']);
+                            $label = str_replace(':', '', (string)$singleKeyArray['label']);
                         }
                         $labelArray[$dataKey] = $label;
                         $label = '';
-                        if (isset($singleKeyArray['label'])) {
-                            $label = isset($singleKeyArray['label.']) ? $this->cObj->stdWrap($singleKeyArray['label'], $singleKeyArray['label.']) : $singleKeyArray['label'];
+                        if (isset($singleKeyArray['label']) || isset($singleKeyArray['label.'])) {
+                            $label = isset($singleKeyArray['label.'])
+                                ? $this->cObj->stdWrap($singleKeyArray['label'] ?? '', $singleKeyArray['label.'])
+                                : (string)$singleKeyArray['label'];
                         }
-                        [$temp[0]] = explode('|', $label);
+                        $temp[] = explode('|', (string)$label)[0];
                         $type = '';
-                        if (isset($singleKeyArray['type'])) {
-                            $type = isset($singleKeyArray['type.']) ? $this->cObj->stdWrap($singleKeyArray['type'], $singleKeyArray['type.']) : $singleKeyArray['type'];
+                        if (isset($singleKeyArray['type']) || isset($singleKeyArray['type.'])) {
+                            $type = isset($singleKeyArray['type.'])
+                                ? $this->cObj->stdWrap($singleKeyArray['type'] ?? '', $singleKeyArray['type.'])
+                                : (string)$singleKeyArray['type'];
                         }
-                        [$temp[1]] = explode('|', $type);
+                        $temp[] = explode('|', (string)$type)[0];
                         $required = '';
-                        if (isset($singleKeyArray['required'])) {
-                            $required = isset($singleKeyArray['required.']) ? $this->cObj->stdWrap($singleKeyArray['required'], $singleKeyArray['required.']) : $singleKeyArray['required'];
+                        if (isset($singleKeyArray['required']) || isset($singleKeyArray['required.'])) {
+                            $required = isset($singleKeyArray['required.'])
+                                ? $this->cObj->stdWrap($singleKeyArray['required'] ?? '', $singleKeyArray['required.'])
+                                : (string)$singleKeyArray['required'];
                         }
                         if ($required) {
                             $temp[1] = '*' . $temp[1];
                         }
                         $singleValue = '';
-                        if (isset($singleKeyArray['value'])) {
-                            $singleValue =
-                                isset($singleKeyArray['value.']) ?
-                                    $this->cObj->stdWrap($singleKeyArray['value'], $singleKeyArray['value.']) :
-                                    $singleKeyArray['value'];
+                        if (isset($singleKeyArray['value']) || isset($singleKeyArray['value.'])) {
+                            $singleValue = isset($singleKeyArray['value.'])
+                                ? $this->cObj->stdWrap($singleKeyArray['value'] ?? '', $singleKeyArray['value.'])
+                                : (string)$singleKeyArray['value'];
                         }
-                        [$temp[2]] = explode('|', $singleValue);
-                        // If value array is set, then implode those values.
+                        $temp[] = explode('|', (string)$singleValue)[0];
                         if (
                             isset($singleKeyArray['valueArray.']) &&
                             is_array($singleKeyArray['valueArray.'])
@@ -248,77 +172,71 @@ class FormContentObject extends AbstractContentObject
                                 if (is_array($singleKey_valueArray) && (int)$singleKey . '.' === (string)$singleKey) {
                                     $temp_valueArray = [];
                                     $valueArrayLabel = '';
-                                    if (isset($singleKey_valueArray['label'])) {
-                                        $valueArrayLabel =
-                                            isset($singleKey_valueArray['label.']) ?
-                                                $this->cObj->stdWrap($singleKey_valueArray['label'], $singleKey_valueArray['label.']) :
-                                                $singleKey_valueArray['label'];
+                                    if (isset($singleKey_valueArray['label']) || isset($singleKey_valueArray['label.'])) {
+                                        $valueArrayLabel = isset($singleKey_valueArray['label.'])
+                                            ? $this->cObj->stdWrap($singleKey_valueArray['label'] ?? '', $singleKey_valueArray['label.'])
+                                            : (string)$singleKey_valueArray['label'];
                                     }
-                                    [$temp_valueArray[0]] = explode('=', $valueArrayLabel);
+                                    $temp_valueArray[] = explode('=', (string)$valueArrayLabel)[0];
                                     $selected = '';
-                                    if (isset($singleKey_valueArray['selected'])) {
-                                        $selected = isset($singleKey_valueArray['selected.']) ?
-                                            $this->cObj->stdWrap($singleKey_valueArray['selected'], $singleKey_valueArray['selected.']) :
-                                            $singleKey_valueArray['selected'];
+                                    if (isset($singleKey_valueArray['selected']) || isset($singleKey_valueArray['selected.'])) {
+                                        $selected = isset($singleKey_valueArray['selected.'])
+                                            ? $this->cObj->stdWrap($singleKey_valueArray['selected'] ?? '', $singleKey_valueArray['selected.'])
+                                            : (string)$singleKey_valueArray['selected'];
                                     }
                                     if ($selected) {
                                         $temp_valueArray[0] = '*' . $temp_valueArray[0];
                                     }
                                     $singleKeyValue = '';
-                                    if ($singleKey_valueArray['value']) {
-                                        $singleKeyValue = isset($singleKey_valueArray['value.']) ?
-                                            $this->cObj->stdWrap($singleKey_valueArray['value'], $singleKey_valueArray['value.']) :
-                                            $singleKey_valueArray['value'];
+                                    if (isset($singleKey_valueArray['value']) || isset($singleKey_valueArray['value.'])) {
+                                        $singleKeyValue = isset($singleKey_valueArray['value.'])
+                                            ? $this->cObj->stdWrap($singleKey_valueArray['value'] ?? '', $singleKey_valueArray['value.'])
+                                            : (string)$singleKey_valueArray['value'];
                                     }
-                                    [$temp_valueArray[1]] = explode(',', $singleKeyValue);
+                                    $temp_valueArray[] = explode(',', (string)$singleKeyValue)[0];
+                                    $temp_accumulated[] = implode('=', $temp_valueArray);
                                 }
-                                $temp_accumulated[] = implode('=', $temp_valueArray);
                             }
                             $temp[2] = implode(',', $temp_accumulated);
                         }
                         $specialEval = '';
-                        if (isset($singleKeyArray['specialEval'])) {
-                            $specialEval = isset($singleKeyArray['specialEval.']) ?
-                                $this->cObj->stdWrap($singleKeyArray['specialEval'], $singleKeyArray['specialEval.']) :
-                                $singleKeyArray['specialEval'];
+                        if (isset($singleKeyArray['specialEval']) || isset($singleKeyArray['specialEval.'])) {
+                            $specialEval = isset($singleKeyArray['specialEval.'])
+                                ? $this->cObj->stdWrap($singleKeyArray['specialEval'] ?? '', $singleKeyArray['specialEval.'])
+                                : (string)$singleKeyArray['specialEval'];
                         }
-                        [$temp[3]] = explode('|', $specialEval);
-                        // Adding the form entry to the dataArray
+                        $temp[] = explode('|', (string)$specialEval)[0];
                         $dataArray[$dataKey] = implode('|', $temp);
                         $dataKey++;
                     }
                 }
             }
         }
+
         $attachmentCounter = '';
         $hiddenfields = '';
         $fieldlist = [];
         $propertyOverride = [];
         $fieldname_hashArray = [];
         $counter = 0;
-        $docType = $pageRenderer->getDocType();
-        $xhtmlStrict = in_array($docType, [DocType::xhtmlStrict, DocType::xhtml11, DocType::xhtmlRdfa10]);
+        $docType = $this->pageRenderer->getDocType();
+        $xhtmlStrict = in_array($docType, [DocType::xhtmlStrict, DocType::xhtml11, DocType::xhtmlRdfa10], true);
         // Formname
-        $formName = isset($conf['formName.']) ? $this->cObj->stdWrap($conf['formName'], $conf['formName.']) : $conf['formName'];
-        $formName = $this->cleanFormName($formName);
+        $formName = isset($conf['formName.'])
+            ? $this->cObj->stdWrap($conf['formName'] ?? '', $conf['formName.'])
+            : ($conf['formName'] ?? '');
+        $formName = $this->cleanFormName((string)$formName);
         $dontXssArray = [];
-        if ($conf['dontXssFieldNames'] != '') {
-            $dontXssArray = GeneralUtility::trimExplode(',', $conf['dontXssFieldNames'], true);
+        if (!empty($conf['dontXssFieldNames'])) {
+            $dontXssArray = GeneralUtility::trimExplode(',', (string)$conf['dontXssFieldNames'], true);
         }
         $prefix = '';
         $fieldPrefix = '';
-        if (isset($conf['fieldPrefix'])) {
-            $fieldPrefix = isset($conf['fieldPrefix.']) ?
-                $this->cObj->stdWrap($conf['fieldPrefix'], $conf['fieldPrefix.']) :
-                $conf['fieldPrefix'];
-        }
-
         if (isset($conf['fieldPrefix']) || isset($conf['fieldPrefix.'])) {
-            if ($fieldPrefix) {
-                $prefix = $this->cleanFormName($fieldPrefix);
-            } else {
-                $prefix = '';
-            }
+            $fieldPrefix = isset($conf['fieldPrefix.'])
+                ? $this->cObj->stdWrap($conf['fieldPrefix'] ?? '', $conf['fieldPrefix.'])
+                : (string)($conf['fieldPrefix'] ?? '');
+            $prefix = $fieldPrefix !== '' ? $this->cleanFormName($fieldPrefix) : '';
         } else {
             $prefix = $formName;
         }
@@ -326,24 +244,23 @@ class FormContentObject extends AbstractContentObject
         foreach ($dataArray as $dataKey => $dataValue) {
             $counter++;
             $confData = [];
-            $parts = '';
             if (is_array($dataValue)) {
                 $parts = $dataValue;
-                // TRUE ...
-                $dataValue = 1;
+                $isValidRow = true;
             } else {
-                $dataValue = trim($dataValue);
+                $dataValue = trim((string)$dataValue);
                 $parts = explode('|', $dataValue);
+                $isValidRow = $dataValue !== '' && strcspn($dataValue, '#/') > 0;
             }
 
-            if ($dataValue && strcspn($dataValue, '#/')) {
+            if ($isValidRow) {
+                $part0 = (string)($parts[0] ?? '');
+                $part1 = (string)($parts[1] ?? '');
                 $removeXss = true;
                 if (!empty($dontXssArray)) {
-                    // do not remove the XSS in some cases like captcha insertions as labels
                     foreach ($dontXssArray as $fieldname) {
                         $search = '[' . $fieldname . ']';
-                        $pos = strpos($parts[1], $search);
-                        if ($pos !== false) {
+                        if (str_contains($part1, $search)) {
                             $removeXss = false;
                             break;
                         }
@@ -351,15 +268,15 @@ class FormContentObject extends AbstractContentObject
                 }
                 // label:
                 if ($removeXss) {
-                    $confData['label'] = strip_tags(trim($parts[0]), '<div><p><span><strong><a><br>');
+                    $confData['label'] = strip_tags(trim($part0), '<div><p><span><strong><a><br>');
                 } else {
-                    $confData['label'] = trim($parts[0]);
+                    $confData['label'] = trim($part0);
                 }
                 // field:
-                $fParts = explode(',', $parts[1]);
+                // field:
+                $fParts = explode(',', $part1);
                 $fParts[0] = trim($fParts[0]);
-                $char1 = substr($fParts[0], 0, 1);
-                if ($char1 === '*') {
+                if (str_starts_with($fParts[0], '*')) {
                     $confData['required'] = 1;
                     $fParts[0] = substr($fParts[0], 1);
                 }
@@ -367,66 +284,62 @@ class FormContentObject extends AbstractContentObject
                 $confData['type'] = trim(strtolower(end($typeParts)));
 
                 if (count($typeParts) === 1) {
-                    $confData['fieldname'] = $this->cleanFormName($labelArray[$dataKey]); // $parts[0]
-                    if (strtolower(preg_replace('/[^[:alnum:]]/', '', $confData['fieldname'])) == 'email') {
+                    $confData['fieldname'] = $this->cleanFormName((string)($labelArray[$dataKey] ?? $part0));
+                    if (strtolower((string)preg_replace('/[^[:alnum:]]/', '', $confData['fieldname'])) === 'email') {
                         $confData['fieldname'] = 'email';
                     }
-                    // Duplicate fieldnames resolved
                     if (isset($fieldname_hashArray[md5($confData['fieldname'])])) {
                         $confData['fieldname'] .= '_' . $counter;
                     }
                     $fieldname_hashArray[md5($confData['fieldname'])] = $confData['fieldname'];
-                    // Attachment names...
-                    if ($confData['type'] == 'file') {
+                    if ($confData['type'] === 'file') {
                         $confData['fieldname'] = 'attachment' . $attachmentCounter;
-                        $attachmentCounter = (int)$attachmentCounter + 1;
+                        $attachmentCounter = (string)((int)$attachmentCounter + 1);
                     }
                 } else {
                     $confData['fieldname'] = str_replace(' ', '_', trim($typeParts[0]));
                 }
+
                 $confData['fieldname'] = htmlspecialchars($confData['fieldname']);
-                $fieldCode = '';
                 $wrapFieldName = '';
-                if (isset($conf['wrapFieldName'])) {
-                    $wrapFieldName = isset($conf['wrapFieldName.']) ?
-                        $this->cObj->stdWrap($conf['wrapFieldName'], $conf['wrapFieldName.']) :
-                        $conf['wrapFieldName'];
+                if (isset($conf['wrapFieldName']) || isset($conf['wrapFieldName.'])) {
+                    $wrapFieldName = isset($conf['wrapFieldName.'])
+                        ? $this->cObj->stdWrap($conf['wrapFieldName'] ?? '', $conf['wrapFieldName.'])
+                        : (string)($conf['wrapFieldName'] ?? '');
                 }
-                if ($wrapFieldName) {
+                if ($wrapFieldName !== '') {
                     $confData['fieldname'] = $this->cObj->wrap($confData['fieldname'], $wrapFieldName);
                 }
-                // Set field name as current:
                 $this->cObj->setCurrentVal($confData['fieldname']);
                 $addParams = '';
-                // Additional parameters
-                if (trim($confData['type'])) {
-
-                    if (isset($conf['params.'][$confData['type']])) {
-                        $addParams = isset($conf['params.'][$confData['type'] . '.']) ? trim($this->cObj->stdWrap($conf['params.'][$confData['type']], $conf['params.'][$confData['type'] . '.'])) : trim($conf['params.'][$confData['type']]);
+                if (trim($confData['type']) !== '') {
+                    if (isset($conf['params.'][$confData['type']]) || isset($conf['params.'][$confData['type'] . '.'])) {
+                        $addParams = isset($conf['params.'][$confData['type'] . '.'])
+                            ? trim((string)$this->cObj->stdWrap($conf['params.'][$confData['type']] ?? '', $conf['params.'][$confData['type'] . '.']))
+                            : trim((string)$conf['params.'][$confData['type']]);
                     } else {
-                        $addParams = isset($conf['params']) ? trim($this->cObj->stdWrap($conf['params'], $conf['params.'])) : '';
+                        $addParams = isset($conf['params'])
+                            ? trim((string)$this->cObj->stdWrap($conf['params'], $conf['params.'] ?? []))
+                            : '';
                     }
-                    if ((string)$addParams !== '') {
+                    if ($addParams !== '') {
                         $addParams = ' ' . $addParams;
                     }
                 }
-                $dontMd5FieldNames =
-                    isset($conf['dontMd5FieldNames.']) ?
-                        $this->cObj->stdWrap(
-                            $conf['dontMd5FieldNames'],
-                            $conf['dontMd5FieldNames.']
-                        ) :
-                        $conf['dontMd5FieldNames'];
+                $dontMd5FieldNames = isset($conf['dontMd5FieldNames.'])
+                    ? $this->cObj->stdWrap($conf['dontMd5FieldNames'] ?? '', $conf['dontMd5FieldNames.'])
+                    : ($conf['dontMd5FieldNames'] ?? '');
 
                 if ($dontMd5FieldNames) {
                     $fName = $confData['fieldname'];
                 } else {
                     $fName = md5($confData['fieldname']);
                 }
-                // Accessibility: Set id = fieldname attribute:
                 $accessibility = '';
-                if (isset($conf['accessibility'])) {
-                    $accessibility = isset($conf['accessibility.']) ? $this->cObj->stdWrap($conf['accessibility'], $conf['accessibility.']) : $conf['accessibility'];
+                if (isset($conf['accessibility']) || isset($conf['accessibility.'])) {
+                    $accessibility = isset($conf['accessibility.'])
+                        ? $this->cObj->stdWrap($conf['accessibility'] ?? '', $conf['accessibility.'])
+                        : $conf['accessibility'];
                 }
 
                 if ($accessibility || $xhtmlStrict) {
@@ -438,118 +351,107 @@ class FormContentObject extends AbstractContentObject
                 // Create form field based on configuration/type:
                 switch ($confData['type']) {
                     case 'textarea':
-                        $cols = isset($fParts[1]) && trim($fParts[1]) ? (int) $fParts[1] : 20;
+                        $cols = isset($fParts[1]) && trim($fParts[1]) !== '' ? (int)$fParts[1] : 20;
                         $cols = MathUtility::forceIntegerInRange($cols, 1, 120);
-                        $rows = isset($fParts[2]) && trim($fParts[2]) ? MathUtility::forceIntegerInRange($fParts[2], 1, 30) : 5;
+                        $rows = isset($fParts[2]) && trim($fParts[2]) !== '' ? MathUtility::forceIntegerInRange((int)$fParts[2], 1, 30) : 5;
                         $wrap = isset($fParts[3]) ? trim($fParts[3]) : '';
                         $noWrapAttr = '';
-                        if (isset($conf['noWrapAttr'])) {
-                            $noWrapAttr = isset($conf['noWrapAttr.']) ? $this->cObj->stdWrap($conf['noWrapAttr'], $conf['noWrapAttr.']) : $conf['noWrapAttr'];
+                        if (isset($conf['noWrapAttr']) || isset($conf['noWrapAttr.'])) {
+                            $noWrapAttr = isset($conf['noWrapAttr.'])
+                                ? $this->cObj->stdWrap($conf['noWrapAttr'] ?? '', $conf['noWrapAttr.'])
+                                : $conf['noWrapAttr'];
                         }
                         if ($noWrapAttr || $wrap === 'disabled') {
                             $wrap = '';
                         } else {
-                            $wrap = $wrap ? ' wrap="' . $wrap . '"' : ' wrap="virtual"';
+                            $wrap = $wrap !== '' ? ' wrap="' . $wrap . '"' : ' wrap="virtual"';
                         }
                         $noValueInsert = 0;
-                        if (isset($conf['noValueInsert'])) {
-                            $noValueInsert = isset($conf['noValueInsert.']) ? $this->cObj->stdWrap($conf['noValueInsert'], $conf['noValueInsert.']) : $conf['noValueInsert'];
+                        if (isset($conf['noValueInsert']) || isset($conf['noValueInsert.'])) {
+                            $noValueInsert = isset($conf['noValueInsert.'])
+                                ? $this->cObj->stdWrap($conf['noValueInsert'] ?? '', $conf['noValueInsert.'])
+                                : $conf['noValueInsert'];
                         }
-                        $default = $this->getFieldDefaultValue($noValueInsert, $confData['fieldname'], str_replace('\\n', LF, isset($parts[2]) ? trim($parts[2]) : ''));
-                        $fieldCode = sprintf('<textarea name="%s"%s cols="%s" rows="%s"%s%s>%s</textarea>', $confData['fieldname'], $elementIdAttribute, $cols, $rows, $wrap, $addParams, htmlspecialchars($default));
+                        $default = $this->getFieldDefaultValue((bool)$noValueInsert, $confData['fieldname'], str_replace('\\n', LF, isset($parts[2]) ? trim((string)$parts[2]) : ''));
+                        $fieldCode = sprintf('<textarea name="%s"%s cols="%s" rows="%s"%s%s>%s</textarea>', $confData['fieldname'], $elementIdAttribute, $cols, $rows, $wrap, $addParams, htmlspecialchars((string)$default));
                         break;
                     case 'input':
-
                     case 'password':
                         $useFix = '';
-                        $size = isset($fParts[1]) && trim($fParts[1]) ? (int)$fParts[1] : 20;
+                        $size = isset($fParts[1]) && trim($fParts[1]) !== '' ? (int)$fParts[1] : 20;
                         $size = MathUtility::forceIntegerInRange($size, 1, 120);
                         $noValueInsert = 0;
-                        if (isset($conf['noValueInsert'])) {
-                            $noValueInsert = isset($conf['noValueInsert.']) ?
-                                $this->cObj->stdWrap($conf['noValueInsert'], $conf['noValueInsert.']) :
-                                $conf['noValueInsert'];
+                        if (isset($conf['noValueInsert']) || isset($conf['noValueInsert.'])) {
+                            $noValueInsert = isset($conf['noValueInsert.'])
+                                ? $this->cObj->stdWrap($conf['noValueInsert'] ?? '', $conf['noValueInsert.'])
+                                : $conf['noValueInsert'];
                         }
-                        $default = $this->getFieldDefaultValue($noValueInsert, $confData['fieldname'], (isset($parts[2]) ? trim($parts[2]) : ''));
-                        if ($confData['type'] == 'password') {
+                        $default = $this->getFieldDefaultValue((bool)$noValueInsert, $confData['fieldname'], isset($parts[2]) ? trim((string)$parts[2]) : '');
+                        if ($confData['type'] === 'password') {
                             $default = '';
                         }
-                        $max = !empty($fParts[2]) ? ' maxlength="' . MathUtility::forceIntegerInRange($fParts[2], 1, 1000) . '"' : '';
-                        $theType = $confData['type'] == 'input' ? 'text' : 'password';
-                        $fieldCode =
-                            sprintf(
-                                '<input type="%s" name="%s"%s size="%s"%s value="%s"%s' . $useFix . $xhtmlFix . '>',
-                                $theType,
-                                $confData['fieldname'],
-                                $elementIdAttribute,
-                                $size,
-                                $max,
-                                htmlspecialchars($default),
-                                $addParams
-                            );
+                        $max = !empty($fParts[2]) ? ' maxlength="' . MathUtility::forceIntegerInRange((int)$fParts[2], 1, 1000) . '"' : '';
+                        $theType = $confData['type'] === 'input' ? 'text' : 'password';
+                        $fieldCode = sprintf(
+                            '<input type="%s" name="%s"%s size="%s"%s value="%s"%s' . $useFix . $xhtmlFix . '>',
+                            $theType,
+                            $confData['fieldname'],
+                            $elementIdAttribute,
+                            $size,
+                            $max,
+                            htmlspecialchars((string)$default),
+                            $addParams
+                        );
                         break;
                     case 'file':
-                        $size = !empty($fParts[1]) ? MathUtility::forceIntegerInRange($fParts[1], 1, 60) : 20;
+                        $size = !empty($fParts[1]) ? MathUtility::forceIntegerInRange((int)$fParts[1], 1, 60) : 20;
                         $fieldCode = sprintf('<input type="file" name="%s"%s size="%s"%s' . $xhtmlFix . '>', $confData['fieldname'], $elementIdAttribute, $size, $addParams);
                         break;
                     case 'check':
-                        // alternative default value:
                         $noValueInsert = 0;
-                        if (isset($conf['noValueInsert'])) {
-                            $noValueInsert = isset($conf['noValueInsert.']) ? $this->cObj->stdWrap($conf['noValueInsert'], $conf['noValueInsert.']) : $conf['noValueInsert'];
+                        if (isset($conf['noValueInsert']) || isset($conf['noValueInsert.'])) {
+                            $noValueInsert = isset($conf['noValueInsert.'])
+                                ? $this->cObj->stdWrap($conf['noValueInsert'] ?? '', $conf['noValueInsert.'])
+                                : $conf['noValueInsert'];
                         }
-                        $default = $this->getFieldDefaultValue($noValueInsert, $confData['fieldname'], (isset($parts[2]) ? trim($parts[2]) : ''));
+                        $default = $this->getFieldDefaultValue((bool)$noValueInsert, $confData['fieldname'], isset($parts[2]) ? trim((string)$parts[2]) : '');
                         $checked = $default ? ' checked="checked"' : '';
                         $fieldCode = sprintf('<input type="checkbox" value="%s" name="%s"%s%s%s' . $xhtmlFix . '>', 1, $confData['fieldname'], $elementIdAttribute, $checked, $addParams);
                         break;
                     case 'select':
                         $option = '';
-                        $valueParts = explode(',', ($parts[2] ?? ''));
-                        // size
-                        if (isset($fParts[1]) && strtolower(trim($fParts[1])) == 'auto') {
-                            $fParts[1] = count($valueParts);
+                        $valueParts = explode(',', (string)($parts[2] ?? ''));
+                        if (isset($fParts[1]) && strtolower(trim($fParts[1])) === 'auto') {
+                            $fParts[1] = (string)count($valueParts);
                         }
-                        // Auto size set here. Max 20
-                        $size = !empty($fParts[1]) ? MathUtility::forceIntegerInRange($fParts[1], 1, 20) : 1;
-                        // multiple
-                        $multiple = strtolower(trim($fParts[2])) == 'm' ? ' multiple="multiple"' : '';
-                        // Where the items will be
+                        $size = !empty($fParts[1]) ? MathUtility::forceIntegerInRange((int)$fParts[1], 1, 20) : 1;
+                        $multiple = strtolower(trim($fParts[2] ?? '')) === 'm' ? ' multiple="multiple"' : '';
                         $items = [];
-                        //RTF
                         $defaults = [];
                         $pCount = count($valueParts);
                         for ($a = 0; $a < $pCount; $a++) {
                             $valueParts[$a] = trim($valueParts[$a]);
-                            // Finding default value
-                            if ($valueParts[$a][0] === '*') {
+                            if (str_starts_with($valueParts[$a], '*')) {
                                 $sel = 'selected';
                                 $valueParts[$a] = substr($valueParts[$a], 1);
                             } else {
                                 $sel = '';
                             }
-                            // Get value/label
                             $subParts = explode('=', $valueParts[$a]);
-                            // Sets the value
                             $subParts[1] = isset($subParts[1]) ? trim($subParts[1]) : trim($subParts[0]);
-                            // Adds the value/label pair to the items-array
                             $items[] = $subParts;
                             if ($sel) {
                                 $defaults[] = $subParts[1];
                             }
                         }
-                        // alternative default value:
                         $noValueInsert = 0;
-                        if (isset($conf['noValueInsert'])) {
-                            $noValueInsert = isset($conf['noValueInsert.']) ? $this->cObj->stdWrap($conf['noValueInsert'], $conf['noValueInsert.']) : $conf['noValueInsert'];
+                        if (isset($conf['noValueInsert']) || isset($conf['noValueInsert.'])) {
+                            $noValueInsert = isset($conf['noValueInsert.'])
+                                ? $this->cObj->stdWrap($conf['noValueInsert'] ?? '', $conf['noValueInsert.'])
+                                : $conf['noValueInsert'];
                         }
-                        $default = $this->getFieldDefaultValue($noValueInsert, $confData['fieldname'], $defaults);
-                        if (!is_array($default)) {
-                            $defaults = [];
-                            $defaults[] = $default;
-                        } else {
-                            $defaults = $default;
-                        }
-                        // Create the select-box:
+                        $default = $this->getFieldDefaultValue((bool)$noValueInsert, $confData['fieldname'], $defaults);
+                        $defaults = !is_array($default) ? [$default] : $default;
                         $iCount = count($items);
                         for ($a = 0; $a < $iCount; $a++) {
                             $option .= '<option value="' . htmlspecialchars($items[$a][1]) . '"' .
@@ -557,73 +459,65 @@ class FormContentObject extends AbstractContentObject
                                 htmlspecialchars(trim($items[$a][0])) .
                                 '</option>';
                         }
-                        if ($multiple) {
-                            // The fieldname must be prepended '[]' if multiple select. And the reason why it's prepended is, because the required-field list later must also have [] prepended.
+                        if ($multiple !== '') {
                             $confData['fieldname'] .= '[]';
                         }
                         $fieldCode = sprintf('<select name="%s"%s size="%s"%s%s>%s</select>', $confData['fieldname'], $elementIdAttribute, $size, $multiple, $addParams, $option);
-                        //RTF
                         break;
+
                     case 'radio':
                         $option = '';
-                        $valueParts = explode(',', ($parts[2] ?? ''));
-                        // Where the items will be
+                        $valueParts = explode(',', (string)($parts[2] ?? ''));
                         $items = [];
                         $default = '';
                         $pCount = count($valueParts);
-                        for ($a = 0; $a < $pCount; $a++) {
-                            $valueParts[$a] = trim($valueParts[$a]);
-                            if ($valueParts[$a][0] === '*') {
-                                $sel = 'checked';
-                                $valueParts[$a] = substr($valueParts[$a], 1);
-                            } else {
-                                $sel = '';
-                            }
-                            // Get value/label
-                            $subParts = explode('=', $valueParts[$a]);
-                            // Sets the value
-                            $subParts[1] = isset($subParts[1]) ? trim($subParts[1]) : trim($subParts[0]);
-                            // Adds the value/label pair to the items-array
-                            $items[] = $subParts;
-                            if ($sel) {
-                                $default = $subParts[1];
-                            }
-                        }
-                        // alternative default value:
-                        $noValueInsert = 0;
-                        if (isset($conf['noValueInsert'])) {
-                            $noValueInsert = isset($conf['noValueInsert.']) ? $this->cObj->stdWrap($conf['noValueInsert'], $conf['noValueInsert.']) : $conf['noValueInsert'];
-                        }
-                        $default = $this->getFieldDefaultValue($noValueInsert, $confData['fieldname'], $default);
-                        // Create the select-box:
-                        $iCount = count($items);
                         for ($a = 0; $a < $iCount; $a++) {
                             $optionParts = '';
                             $radioId = $prefix . $fName . $this->cleanFormName($items[$a][0]);
-                            if ($accessibility) {
-                                $radioLabelIdAttribute = ' id="' . htmlspecialchars($radioId) . '"';
-                            } else {
-                                $radioLabelIdAttribute = '';
-                            }
+                            $radioLabelIdAttribute = $accessibility ? ' id="' . htmlspecialchars($radioId) . '"' : '';
                             $optionParts .= '<input type="radio" name="' . $confData['fieldname'] . '"' . $radioLabelIdAttribute . ' value="' . htmlspecialchars($items[$a][1]) . '"' . ((string)$items[$a][1] === (string)$default ? ' checked="checked"' : '') . $addParams . $xhtmlFix . '>';
                             if ($accessibility) {
                                 $label = isset($conf['radioWrap.']) ? $this->cObj->stdWrap(trim($items[$a][0]), $conf['radioWrap.']) : trim($items[$a][0]);
-                                $optionParts .= '<label for="' . $radioId . '">' . $label . '</label>';
+                                $optionParts .= '<label for="' . htmlspecialchars($radioId) . '">' . $label . '</label>';
                             } else {
                                 $optionParts .= isset($conf['radioWrap.']) ? $this->cObj->stdWrap(trim($items[$a][0]), $conf['radioWrap.']) : htmlspecialchars(trim($items[$a][0]));
                             }
                             $option .= isset($conf['radioInputWrap.']) ? $this->cObj->stdWrap($optionParts, $conf['radioInputWrap.']) : $optionParts;
                         }
+
+                        $noValueInsert = 0;
+                        if (isset($conf['noValueInsert']) || isset($conf['noValueInsert.'])) {
+                            $noValueInsert = isset($conf['noValueInsert.'])
+                                ? $this->cObj->stdWrap($conf['noValueInsert'] ?? '', $conf['noValueInsert.'])
+                                : $conf['noValueInsert'];
+                        }
+                        $default = $this->getFieldDefaultValue((bool)$noValueInsert, $confData['fieldname'], $default);
+                        $iCount = count($items);
+                        for ($a = 0; $a < $iCount; $a++) {
+                            $optionParts = '';
+                            $radioId = $prefix . $fName . $this->cleanFormName($items[$a]);
+                            $radioLabelIdAttribute = $accessibility ? ' id="' . htmlspecialchars($radioId) . '"' : '';
+                            $optionParts .= '<input type="radio" name="' . $confData['fieldname'] . '"' . $radioLabelIdAttribute . ' value="' . htmlspecialchars($items[$a]) . '"' . ((string)$items[$a] === (string)$default ? ' checked="checked"' : '') . $addParams . $xhtmlFix . '>';
+                            if ($accessibility) {
+                                $label = isset($conf['radioWrap.']) ? $this->cObj->stdWrap(trim($items[$a]), $conf['radioWrap.']) : trim($items[$a]);
+                                $optionParts .= '<label for="' . htmlspecialchars($radioId) . '">' . $label . '</label>';
+                            } else {
+                                $optionParts .= isset($conf['radioWrap.']) ? $this->cObj->stdWrap(trim($items[$a]), $conf['radioWrap.']) : htmlspecialchars(trim($items[$a]));
+                            }
+                            $option .= isset($conf['radioInputWrap.']) ? $this->cObj->stdWrap($optionParts, $conf['radioInputWrap.']) : $optionParts;
+                        }
                         if ($accessibility) {
-                            $accessibilityWrap = isset($conf['radioWrap.']['accessibilityWrap.']) ? $this->cObj->stdWrap($conf['radioWrap.']['accessibilityWrap'], $conf['radioWrap.']['accessibilityWrap.']) : $conf['radioWrap.']['accessibilityWrap'];
-                            if ($accessibilityWrap) {
+                            $accessibilityWrap = isset($conf['radioWrap.']['accessibilityWrap.'])
+                                ? $this->cObj->stdWrap($conf['radioWrap.']['accessibilityWrap'] ?? '', $conf['radioWrap.']['accessibilityWrap.'])
+                                : ($conf['radioWrap.']['accessibilityWrap'] ?? '');
+                            if ($accessibilityWrap !== '') {
                                 $search = [
                                     '###RADIO_FIELD_ID###',
-                                    '###RADIO_GROUP_LABEL###'
+                                    '###RADIO_GROUP_LABEL###',
                                 ];
                                 $replace = [
                                     $elementIdAttribute,
-                                    $confData['label']
+                                    $confData['label'],
                                 ];
                                 $accessibilityWrap = str_replace($search, $replace, $accessibilityWrap);
                                 $option = $this->cObj->wrap($option, $accessibilityWrap);
@@ -632,15 +526,13 @@ class FormContentObject extends AbstractContentObject
                         $fieldCode = $option;
                         break;
                     case 'hidden':
-                        $value = (isset($parts[2]) ? trim($parts[2]) : '');
-                        // If this form includes an auto responder message, include a HMAC checksum field
-                        // in order to verify potential abuse of this feature.
+                        $value = isset($parts[2]) ? trim((string)$parts[2]) : '';
                         if ($value !== '') {
                             if (GeneralUtility::inList($confData['fieldname'], 'auto_respond_msg')) {
-                                $hmacChecksum = GeneralUtility::hmac($value, 'content_form');
+                                $hmacChecksum = $this->hashService->hmac($value, 'content_form');
                                 $hiddenfields .= sprintf('<input type="hidden" name="auto_respond_checksum" id="%sauto_respond_checksum" value="%s"' . $xhtmlFix . '>', $prefix, $hmacChecksum);
                             }
-                            if (GeneralUtility::inList('recipient_copy,recipient', $confData['fieldname']) && $GLOBALS['TYPO3_CONF_VARS']['FE']['secureFormmail']) {
+                            if (GeneralUtility::inList('recipient_copy,recipient', $confData['fieldname']) && (bool)($GLOBALS['TYPO3_CONF_VARS']['FE']['secureFormmail'] ?? true)) {
                                 break;
                             }
                             if (GeneralUtility::inList('recipient_copy,recipient', $confData['fieldname'])) {
@@ -651,21 +543,31 @@ class FormContentObject extends AbstractContentObject
                         break;
                     case 'property':
                         if (GeneralUtility::inList('type,locationData,goodMess,badMess,emailMess', $confData['fieldname'])) {
-                            $value = (isset($parts[2]) ? trim($parts[2]) : '');
+                            $value = isset($parts[2]) ? trim((string)$parts[2]) : '';
                             $propertyOverride[$confData['fieldname']] = $value;
                             $conf[$confData['fieldname']] = $value;
                         }
                         break;
                     case 'submit':
-                        $value = (isset($parts[2]) ? trim($parts[2]) : '');
-                        if (isset($conf['image.'])) {
+                        $value = isset($parts[2]) ? trim((string)$parts[2]) : '';
+                        if (isset($conf['image.']) && is_array($conf['image.'])) {
                             $this->cObj->data[$this->cObj->currentValKey] = $value;
                             $image = $this->cObj->cObjGetSingle('IMG_RESOURCE', $conf['image.']);
-                            $params = $conf['image.']['params'] ? ' ' . $conf['image.']['params'] : '';
-                            $params .= $this->cObj->getAltParam($conf['image.'], false);
+                            $params = !empty($conf['image.']['params']) ? ' ' . $conf['image.']['params'] : '';
+                            $altText = isset($conf['image.']['altText.'])
+                                ? $this->cObj->stdWrap($conf['image.']['altText'] ?? '', $conf['image.']['altText.'])
+                                : ($conf['image.']['altText'] ?? '');
+                            $params .= ' alt="' . htmlspecialchars((string)$altText) . '"';
+                            $titleText = isset($conf['image.']['titleText.'])
+                                ? $this->cObj->stdWrap($conf['image.']['titleText'] ?? '', $conf['image.']['titleText.'])
+                                : ($conf['image.']['titleText'] ?? '');
+                            if ((string)$titleText !== '') {
+                                $params .= ' title="' . htmlspecialchars((string)$titleText) . '"';
+                            }
                             $params .= $addParams;
                         } else {
                             $image = '';
+                            $params = '';
                         }
                         if ($image) {
                             $fieldCode = sprintf('<input type="image" name="%s"%s src="%s"%s' . $xhtmlFix . '>', $confData['fieldname'], $elementIdAttribute, $image, $params);
@@ -674,23 +576,23 @@ class FormContentObject extends AbstractContentObject
                         }
                         break;
                     case 'reset':
-                        $value = (isset($parts[2]) ? trim($parts[2]) : '');
+                        $value = isset($parts[2]) ? trim((string)$parts[2]) : '';
                         $fieldCode = sprintf('<input type="reset" name="%s"%s value="%s"%s' . $xhtmlFix . '>', $confData['fieldname'], $elementIdAttribute, htmlspecialchars($value, ENT_COMPAT, 'UTF-8', false), $addParams);
                         break;
                     case 'label':
-                        $value = (isset($parts[2]) ? trim($parts[2]) : '');
+                        $value = isset($parts[2]) ? trim((string)$parts[2]) : '';
                         $fieldCode = nl2br(htmlspecialchars($value));
                         break;
                     default:
-                        $value = (isset($parts[2]) ? trim($parts[2]) : '');
+                        $value = isset($parts[2]) ? trim((string)$parts[2]) : '';
                         $confData['type'] = 'comment';
                         $fieldCode = $value . '&nbsp;';
                 }
 
                 if ($fieldCode) {
                     // Checking for special evaluation modes:
-                    if (trim($parts[3]) !== '' && GeneralUtility::inList('textarea,input,password', $confData['type'])) {
-                        $value = (isset($parts[3]) ? trim($parts[3]) : '');
+                    if (isset($parts[3]) && trim((string)$parts[3]) !== '' && GeneralUtility::inList('textarea,input,password', $confData['type'])) {
+                        $value = trim((string)$parts[3]);
                         $modeParameters = GeneralUtility::trimExplode(':', $value, true);
                     } else {
                         $modeParameters = [];
@@ -702,26 +604,25 @@ class FormContentObject extends AbstractContentObject
                                 $fieldlist[] = '_EREG';
                                 $fieldlist[] = $modeParameters[1] ?? '';
                                 $fieldlist[] = $modeParameters[2] ?? '';
-                                // Setting this so "required" layout is used.
                                 $confData['required'] = 1;
                                 break;
                             case 'EMAIL':
                                 $fieldlist[] = '_EMAIL';
-                                // Setting this so "required" layout is used.
                                 $confData['required'] = 1;
                                 break;
                         }
                     }
 
                     if (!empty($confData['required'])) {
-                        if ($labelArray[$dataKey] != '') {
+                        $currentLabel = (string)($labelArray[$dataKey] ?? '');
+                        if ($currentLabel !== '') {
                             $fieldlist[] = $confData['fieldname'];
-                            $fieldlist[] = $labelArray[$dataKey];
+                            $fieldlist[] = $currentLabel;
                         }
                     }
                     // Field:
                     $fieldLabel = $confData['label'];
-                    if ($accessibility && trim($fieldLabel) && !preg_match('/^(label|hidden|comment)$/', $confData['type'])) {
+                    if ($accessibility && trim($fieldLabel) !== '' && !preg_match('/^(label|hidden|comment)$/', $confData['type'])) {
                         $fieldLabel = '<label for="' . $prefix . $this->cleanFormName($fName) . '">' . $fieldLabel . '</label>';
                     }
 
@@ -730,12 +631,11 @@ class FormContentObject extends AbstractContentObject
                         $fieldCode = $this->cObj->stdWrap($fieldCode, $conf['fieldWrap.']);
                     }
                     $labelCode = isset($conf['labelWrap.']) ? $this->cObj->stdWrap($fieldLabel, $conf['labelWrap.']) : $fieldLabel;
-
                     $commentCode = isset($conf['commentWrap.']) ? $this->cObj->stdWrap($confData['label'], $conf['commentWrap.']) : $confData['label'];
-                    $result = $conf['layout'];
+                    $result = (string)($conf['layout'] ?? '');
                     $req = '';
-                    if (isset($conf['REQ'])) {
-                        $req = isset($conf['REQ.']) ? $this->cObj->stdWrap($conf['REQ'], $conf['REQ.']) : $conf['REQ'];
+                    if (isset($conf['REQ']) || isset($conf['REQ.'])) {
+                        $req = isset($conf['REQ.']) ? $this->cObj->stdWrap($conf['REQ'] ?? '', $conf['REQ.']) : $conf['REQ'];
                     }
 
                     if ($req && !empty($confData['required'])) {
@@ -746,67 +646,72 @@ class FormContentObject extends AbstractContentObject
                             $labelCode = $this->cObj->stdWrap($fieldLabel, $conf['REQ.']['labelWrap.']);
                         }
                         $reqLayout = '';
-                        if (isset($conf['REQ.']['layout'])) {
-                            $reqLayout = isset($conf['REQ.']['layout.']) ?
-                                $this->cObj->stdWrap($conf['REQ.']['layout'], $conf['REQ.']['layout.']) :
-                                $conf['REQ.']['layout'];
+                        if (isset($conf['REQ.']['layout']) || isset($conf['REQ.']['layout.'])) {
+                            $reqLayout = isset($conf['REQ.']['layout.'])
+                                ? $this->cObj->stdWrap($conf['REQ.']['layout'] ?? '', $conf['REQ.']['layout.'])
+                                : $conf['REQ.']['layout'];
                         }
                         if ($reqLayout) {
                             $result = $reqLayout;
                         }
                     }
 
-                    if ($confData['type'] == 'comment') {
+                    if ($confData['type'] === 'comment') {
                         $commentLayout = '';
-                        if (isset($conf['COMMENT.']['layout'])) {
-                            $commentLayout = isset($conf['COMMENT.']['layout.']) ?
-                                $this->cObj->stdWrap($conf['COMMENT.']['layout'], $conf['COMMENT.']['layout.']) :
-                                $conf['COMMENT.']['layout'];
+                        if (isset($conf['COMMENT.']['layout']) || isset($conf['COMMENT.']['layout.'])) {
+                            $commentLayout = isset($conf['COMMENT.']['layout.'])
+                                ? $this->cObj->stdWrap($conf['COMMENT.']['layout'] ?? '', $conf['COMMENT.']['layout.'])
+                                : $conf['COMMENT.']['layout'];
                         }
                         if ($commentLayout) {
                             $result = $commentLayout;
                         }
                     }
-                    if ($confData['type'] == 'check') {
+                    if ($confData['type'] === 'check') {
                         $checkLayout = '';
-                        if (isset($conf['CHECK.']['layout'])) {
-                            $checkLayout = isset($conf['CHECK.']['layout.']) ? $this->cObj->stdWrap($conf['CHECK.']['layout'], $conf['CHECK.']['layout.']) : $conf['CHECK.']['layout'];
+                        if (isset($conf['CHECK.']['layout']) || isset($conf['CHECK.']['layout.'])) {
+                            $checkLayout = isset($conf['CHECK.']['layout.'])
+                                ? $this->cObj->stdWrap($conf['CHECK.']['layout'] ?? '', $conf['CHECK.']['layout.'])
+                                : $conf['CHECK.']['layout'];
                         }
                         if ($checkLayout) {
                             $result = $checkLayout;
                         }
                     }
-                    if ($confData['type'] == 'radio') {
+                    if ($confData['type'] === 'radio') {
                         $radioLayout = '';
-                        if (isset($conf['RADIO.']['layout'])) {
-                            $radioLayout = isset($conf['RADIO.']['layout.']) ? $this->cObj->stdWrap($conf['RADIO.']['layout'], $conf['RADIO.']['layout.']) : $conf['RADIO.']['layout'];
+                        if (isset($conf['RADIO.']['layout']) || isset($conf['RADIO.']['layout.'])) {
+                            $radioLayout = isset($conf['RADIO.']['layout.'])
+                                ? $this->cObj->stdWrap($conf['RADIO.']['layout'] ?? '', $conf['RADIO.']['layout.'])
+                                : $conf['RADIO.']['layout'];
                         }
                         if ($radioLayout) {
                             $result = $radioLayout;
                         }
                     }
-                    if ($confData['type'] == 'label') {
+                    if ($confData['type'] === 'label') {
                         $labelLayout = '';
-                        if (isset($conf['LABEL.']['layout'])) {
-                            $labelLayout = isset($conf['LABEL.']['layout.']) ? $this->cObj->stdWrap($conf['LABEL.']['layout'], $conf['LABEL.']['layout.']) : $conf['LABEL.']['layout'];
+                        if (isset($conf['LABEL.']['layout']) || isset($conf['LABEL.']['layout.'])) {
+                            $labelLayout = isset($conf['LABEL.']['layout.'])
+                                ? $this->cObj->stdWrap($conf['LABEL.']['layout'] ?? '', $conf['LABEL.']['layout.'])
+                                : $conf['LABEL.']['layout'];
                         }
                         if ($labelLayout) {
                             $result = $labelLayout;
                         }
                     }
 
-                    //RTF
                     $content .= chr(13);
                     $content .= str_replace(
                         [
                             '###FIELD###',
                             '###LABEL###',
-                            '###COMMENT###'
+                            '###COMMENT###',
                         ],
                         [
                             $fieldCode,
                             $labelCode,
-                            $commentCode
+                            $commentCode,
                         ],
                         $result
                     ) . PHP_EOL;
@@ -820,175 +725,194 @@ class FormContentObject extends AbstractContentObject
 
         // Redirect (external: where to go afterwards. internal: where to submit to)
         $theRedirect = '';
-        if (isset($conf['redirect'])) {
-            $theRedirect = (isset($conf['redirect.']) ? $this->cObj->stdWrap($conf['redirect'], $conf['redirect.']) : $conf['redirect']);
+        if (isset($conf['redirect']) || isset($conf['redirect.'])) {
+            $theRedirect = isset($conf['redirect.'])
+                ? $this->cObj->stdWrap($conf['redirect'] ?? '', $conf['redirect.'])
+                : (string)$conf['redirect'];
         }
-        // redirect should be set to the page to redirect to after an external script has been used. If internal scripts is used, and if no 'type' is set that dictates otherwise, redirect is used as the url to jump to as long as it's an integer (page)
         $target = '';
-        if (isset($conf['target'])) {
-            $target = (isset($conf['target.']) ? $this->cObj->stdWrap($conf['target'], $conf['target.']) : ($conf['target'] ?? ''));
+        if (isset($conf['target']) || isset($conf['target.'])) {
+            $target = isset($conf['target.'])
+                ? $this->cObj->stdWrap($conf['target'] ?? '', $conf['target.'])
+                : (string)($conf['target'] ?? '');
         }
-        // redirect should be set to the page to redirect to after an external script has been used. If internal scripts is used, and if no 'type' is set that dictates otherwise, redirect is used as the url to jump to as long as it's an integer (page)
         $noCache = 0;
-        if (isset($conf['no_cache'])) {
-            $noCache = (isset($conf['no_cache.']) ? $this->cObj->stdWrap($conf['no_cache'], $conf['no_cache.']) : $conf['no_cache']);
+        if (isset($conf['no_cache']) || isset($conf['no_cache.'])) {
+            $noCache = isset($conf['no_cache.'])
+                ? $this->cObj->stdWrap($conf['no_cache'] ?? '', $conf['no_cache.'])
+                : $conf['no_cache'];
         }
 
-        // redirect should be set to the page to redirect to after an external script has been used. If internal scripts is used, and if no 'type' is set that dictates otherwise, redirect is used as the url to jump to as long as it's an integer (page)
+        $page = $pageInformation !== null ? $pageInformation->getPageRecord() : [];
+        $linkedResult = $this->buildLinks($theRedirect, $page, (string)$target);
 
-        $page = $pageInformation->getPageRecord();
-        $linkedResult = $this->buildLinks($theRedirect, $page, $target);
-
-        if ($theRedirect && !MathUtility::canBeInterpretedAsInteger($theRedirect)) {
-            $hiddenfields .= '<input type="hidden" name="redirect" value="' . htmlspecialchars($theRedirect) . '"' . $xhtmlFix . '>';
+        if ($theRedirect !== '' && !MathUtility::canBeInterpretedAsInteger($theRedirect)) {
+            $hiddenfields .= '<input type="hidden" name="redirect" value="' . htmlspecialchars((string)$theRedirect) . '"' . $xhtmlFix . '>';
         }
 
         $formtype = '';
-        // Formtype (where to submit to!):
         if (!empty($propertyOverride['type'])) {
             $formtype = $propertyOverride['type'];
-        } elseif (isset($conf['type'])) {
-            $formtype = isset($conf['type.']) ? $this->cObj->stdWrap($conf['type'], $conf['type.']) : $conf['type'];
+        } elseif (isset($conf['type']) || isset($conf['type.'])) {
+            $formtype = isset($conf['type.'])
+                ? $this->cObj->stdWrap($conf['type'] ?? '', $conf['type.'])
+                : $conf['type'];
         }
 
         $actionTarget = '';
-        $action = $this->buildActionLink($actionTarget, $theRedirect, $page, $target, $formtype, $linkedResult);
+        $action = $this->buildActionLink($actionTarget, $page, $theRedirect, (string)$target, $formtype, $linkedResult);
+
         // Recipient:
         $theEmail = '';
+        if (isset($conf['recipient']) || isset($conf['recipient.'])) {
+            $theEmail = isset($conf['recipient.'])
+                ? $this->cObj->stdWrap($conf['recipient'] ?? '', $conf['recipient.'])
+                : $conf['recipient'];
+        }
+        if ($theEmail && !(bool)($GLOBALS['TYPO3_CONF_VARS']['FE']['secureFormmail'] ?? true)) {
+            $theEmail = FormUtility::codeString((string)$theEmail);
+            $hiddenfields .= '<input type="hidden" name="recipient" value="' . htmlspecialchars((string)$theEmail) . '"' . $xhtmlFix . '>';
+        }
 
-        if (isset($conf['recipient'])) {
-            $theEmail = isset($conf['recipient.']) ? $this->cObj->stdWrap($conf['recipient'], $conf['recipient.']) : $conf['recipient'];
-        }
-        if ($theEmail && !$GLOBALS['TYPO3_CONF_VARS']['FE']['secureFormmail']) {
-            $theEmail = FormUtility::codeString($theEmail);
-            $hiddenfields .= '<input type="hidden" name="recipient" value="' . htmlspecialchars($theEmail) . '"' . $xhtmlFix . '>';
-        }
         // location data:
         $location = '';
-        if (isset($conf['locationData'])) {
-            $location =
-                isset($conf['locationData.']) ?
-                    $this->cObj->stdWrap($conf['locationData'], $conf['locationData.']) :
-                    $conf['locationData'];
+        if (isset($conf['locationData']) || isset($conf['locationData.'])) {
+            $location = isset($conf['locationData.'])
+                ? $this->cObj->stdWrap($conf['locationData'] ?? '', $conf['locationData.'])
+                : $conf['locationData'];
         }
 
         if ($location) {
+            $parsedBody = $request->getParsedBody();
             if (
-                $location == 'HTTP_POST_VARS' &&
-                isset($_POST['locationData'])
+                $location === 'HTTP_POST_VARS' &&
+                is_array($parsedBody) &&
+                isset($parsedBody['locationData'])
             ) {
-                $locationData = $this->request->getParsedBody()['locationData'];
+                $locationData = (string)$parsedBody['locationData'];
             } else {
-                // locationData is [the page id]:[tablename]:[uid of record]. Indicates on which page the record (from tablename with uid) is shown. Used to check access.
-                if (isset($this->data['_LOCALIZED_UID'])) {
-                    $locationData = $pageInformation->getId() . ':' . str_replace($this->data['uid'], $this->data['_LOCALIZED_UID'], $this->cObj->currentRecord);
+                $pageId = $pageInformation !== null ? $pageInformation->getId() : 0;
+                if (isset($this->cObj->data['_LOCALIZED_UID'], $this->cObj->data['uid'])) {
+                    $locationData = $pageId . ':' . str_replace(
+                        (string)$this->cObj->data['uid'],
+                        (string)$this->cObj->data['_LOCALIZED_UID'],
+                        $this->cObj->currentRecord
+                    );
                 } else {
-                    $locationData = $pageInformation->getId() . ':' . $this->cObj->currentRecord;
+                    $locationData = $pageId . ':' . $this->cObj->currentRecord;
                 }
             }
             $hiddenfields .= '<input type="hidden" name="locationData" value="' . htmlspecialchars($locationData) . '"' . $xhtmlFix . '>' . PHP_EOL;
         }
 
         // Hidden fields:
-        if (
-            !empty($conf['hiddenFields.'])
-        ) {
+        if (!empty($conf['hiddenFields.']) && is_array($conf['hiddenFields.'])) {
             foreach ($conf['hiddenFields.'] as $hF_key => $hF_conf) {
-                if (substr($hF_key, -1) != '.') {
-                    $hF_value = $this->cObj->cObjGetSingle($hF_conf, $conf['hiddenFields.'][$hF_key . '.'], 'hiddenfields');
-                    if ((string)$hF_value !== '' && GeneralUtility::inList('recipient_copy,recipient', $hF_key)) {
-                        if ($GLOBALS['TYPO3_CONF_VARS']['FE']['secureFormmail']) {
+                if (!str_ends_with((string)$hF_key, '.')) {
+                    $hF_value = $this->cObj->cObjGetSingle(
+                        (string)$hF_conf,
+                        $conf['hiddenFields.'][$hF_key . '.'] ?? [],
+                        'hiddenfields'
+                    );
+                    if ((string)$hF_value !== '' && GeneralUtility::inList('recipient_copy,recipient', (string)$hF_key)) {
+                        if ((bool)($GLOBALS['TYPO3_CONF_VARS']['FE']['secureFormmail'] ?? true)) {
                             continue;
                         }
-                        $hF_value = FormUtility::codeString($hF_value);
+                        $hF_value = FormUtility::codeString((string)$hF_value);
                     }
-                    $hiddenfields .= '<input type="hidden" name="' . $hF_key . '" value="' . htmlspecialchars($hF_value) . '"' . $xhtmlFix . '>' . PHP_EOL;
+                    $hiddenfields .= '<input type="hidden" name="' . htmlspecialchars((string)$hF_key) . '" value="' . htmlspecialchars((string)$hF_value) . '"' . $xhtmlFix . '>' . PHP_EOL;
                 }
             }
         }
 
-        // Wrap all hidden fields in a div tag (see http://forge.typo3.org/issues/14491)
-        $hiddenfields =
-            isset($conf['hiddenFields.']['stdWrap.']) ?
-                $this->cObj->stdWrap($hiddenfields, $conf['hiddenFields.']['stdWrap.']) :
-                '<div style="display:none;">' . $hiddenfields . '</div>';
+        // Wrap all hidden fields in a div tag (see https://typo3.org)
+        $hiddenfields = isset($conf['hiddenFields.']['stdWrap.'])
+            ? $this->cObj->stdWrap($hiddenfields, $conf['hiddenFields.']['stdWrap.'])
+            : '<div style="display:none;">' . $hiddenfields . '</div>';
 
         if (!empty($conf['REQ'])) {
             $goodMess = '';
-            if (isset($conf['goodMess'])) {
-                $goodMess = isset($conf['goodMess.']) ? $this->cObj->stdWrap($conf['goodMess'], $conf['goodMess.']) : $conf['goodMess'];
+            if (isset($conf['goodMess']) || isset($conf['goodMess.'])) {
+                $goodMess = isset($conf['goodMess.'])
+                    ? $this->cObj->stdWrap($conf['goodMess'] ?? '', $conf['goodMess.'])
+                    : (string)$conf['goodMess'];
             }
             $badMess = '';
-            if (isset($conf['badMess'])) {
-                $badMess = isset($conf['badMess.']) ? $this->cObj->stdWrap($conf['badMess'], $conf['badMess.']) : $conf['badMess'];
+            if (isset($conf['badMess']) || isset($conf['badMess.'])) {
+                $badMess = isset($conf['badMess.'])
+                    ? $this->cObj->stdWrap($conf['badMess'] ?? '', $conf['badMess.'])
+                    : (string)$conf['badMess'];
             }
             $emailMess = '';
-            if (isset($conf['emailMess'])) {
-                $emailMess = isset($conf['emailMess.']) ? $this->cObj->stdWrap($conf['emailMess'], $conf['emailMess.']) : $conf['emailMess'];
+            if (isset($conf['emailMess']) || isset($conf['emailMess.'])) {
+                $emailMess = isset($conf['emailMess.'])
+                    ? $this->cObj->stdWrap($conf['emailMess'] ?? '', $conf['emailMess.'])
+                    : (string)$conf['emailMess'];
             }
-            $validateForm = ' onsubmit="return validateForm(' . GeneralUtility::quoteJSvalue($formName) . ',' . GeneralUtility::quoteJSvalue(implode(',', $fieldlist)) . ',' . GeneralUtility::quoteJSvalue($goodMess) . ',' . GeneralUtility::quoteJSvalue($badMess) . ',' . GeneralUtility::quoteJSvalue($emailMess) . ')"';
+            $validateForm = ' onsubmit="return validateForm('
+                . GeneralUtility::quoteJSvalue($formName) . ','
+                . GeneralUtility::quoteJSvalue(implode(',', $fieldlist)) . ','
+                . GeneralUtility::quoteJSvalue($goodMess) . ','
+                . GeneralUtility::quoteJSvalue($badMess) . ','
+                . GeneralUtility::quoteJSvalue($emailMess) . ')"';
 
-            $path = PathUtility::stripPathSitePrefix(
-                ExtensionManagementUtility::extPath('tslib_fetce')
-            );
-
-            $frontendTypoScriptConfigArray = $request->getAttribute('frontend.typoscript')?->getConfigArray();
-            $absRefPrefix = '';
-            if ($frontendTypoScriptConfigArray) {
-                $absRefPrefix = $frontendTypoScriptConfigArray['absRefPrefix'] ?? '';
-            }
-
-            $JSFormValidate = '<script type="text/javascript" src="' . GeneralUtility::createVersionNumberedFilename($absRefPrefix . $path . 'Resources/Public/JavaScript/jsfunc.validateform.js') . '"></script>';
-            $pageRenderer->addHeaderData($JSFormValidate);
+            $this->pageRenderer->addJsFile('EXT:tslib_fetce/Resources/Public/JavaScript/jsfunc.validateform.js');
         } else {
             $validateForm = '';
         }
+
         // Create form tag:
         $theTarget = $theRedirect ? $linkedResult->getTarget() : $actionTarget;
         $method = '';
-        if (isset($conf['method'])) {
-            $method = isset($conf['method.']) ? $this->cObj->stdWrap($conf['method'], $conf['method.']) : $conf['method'];
+        if (isset($conf['method']) || isset($conf['method.'])) {
+            $method = isset($conf['method.'])
+                ? $this->cObj->stdWrap($conf['method'] ?? '', $conf['method.'])
+                : (string)$conf['method'];
         }
         $content = [
-            '<form' . ' action="' . htmlspecialchars($action) . '"' . ' id="' . $formName . '"' .
+            '<form action="' . htmlspecialchars($action) . '" id="' . $formName . '"' .
                 ($xhtmlStrict ? '' : ' name="' . $formName . '"') . ' enctype="multipart/form-data"' .
-                ' method="' . ($method ?: 'post') . '"' .
-                ($theTarget ? ' target="' . $theTarget . '"' : '') .
+                ' method="' . ($method !== '' ? $method : 'post') . '"' .
+                ($theTarget !== '' ? ' target="' . htmlspecialchars($theTarget) . '"' : '') .
                 $validateForm . '>',
-                $hiddenfields . $content,
-            '</form>'
+            $hiddenfields . $content,
+            '</form>',
         ];
 
         return implode('', $content);
     }
 
-
     /**
      * Returns a default value for a form field in the FORM cObject.
-     * Page CANNOT be cached because that would include the inserted value for the current user.
-     *
-     * @param bool $noValueInsert - If noValueInsert OR if the no_cache flag for this page is NOT set, the original default value is returned.
-     * @param string $fieldName - The POST var name to get default value for
-     * @param string $defaultVal - The current default value
-     * @return string -           The default value, either from INPUT var or the current default, based on whether caching is enabled or not.
      */
-    protected function getFieldDefaultValue($noValueInsert, $fieldName, $defaultVal)
+    protected function getFieldDefaultValue(bool $noValueInsert, string $fieldName, mixed $defaultVal): mixed
     {
-        return $this->request->getParsedBody()[$fieldName] ?? $this->request->getQueryParams()[$fieldName] ?? $defaultVal;
+        if ($noValueInsert) {
+            return $defaultVal;
+        }
+
+        $lookupName = str_ends_with($fieldName, '[]') ? substr($fieldName, 0, -2) : $fieldName;
+        $request = $this->cObj->getRequest();
+        $parsedBody = $request->getParsedBody();
+        if (is_array($parsedBody) && array_key_exists($lookupName, $parsedBody)) {
+            return $parsedBody[$lookupName];
+        }
+
+        $queryParams = $request->getQueryParams();
+        if (array_key_exists($lookupName, $queryParams)) {
+            return $queryParams[$lookupName];
+        }
+
+        return $defaultVal;
     }
 
     /**
      * Removes forbidden characters and spaces from name/id attributes in the form tag and formfields
-     *
-     * @param string $name Input string
-     * @return string the cleaned string
      */
-    protected function cleanFormName($name)
+    protected function cleanFormName(string $name): string
     {
-        // Turn data[x][y] into data:x:y:
-        $name = preg_replace('/\\[|\\]\\[?/', ':', trim($name));
-        // Remove illegal chars like -:
-        $result = preg_replace('#[^:a-zA-Z0-9]#', '', $name);
-        return $result;
+        $name = (string)preg_replace('/\[|\]\[?/', ':', trim($name));
+        return (string)preg_replace('#[^:a-zA-Z0-9]#', '', $name);
     }
 }
+

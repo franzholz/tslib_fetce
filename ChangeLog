@@ -1,3 +1,12 @@
+
+2026-12-04 Franz Holzinger <franz@ttproducts.de>
+
+    * Compatibility: Support TYPO3 14.3 LTS (PHP 8.2 - 8.5)
+    * Provide legacy FORM and SEARCHRESULT content objects as well as tt_content.mailform.20 TypoScript setup removed from TYPO3 v14 core
+    * Fix array index handling in FormContentObject (form field parts, option items, and mode parameters)
+    * Fix userFunc class and method resolution in TypoScriptFrontendDataController::executeFunctions()
+    * Require jambagecom/div2007 ^2.4.10
+
 2026-05-15 Franz Holzinger  <franz@ttproducts.de>
     * support for TYPO3 14.3
 
